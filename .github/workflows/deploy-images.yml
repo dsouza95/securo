@@ -3,10 +3,18 @@
 # push them to this fork's GHCR (ghcr.io/<owner>/securo-backend, securo-frontend).
 # Tags: `main` (latest build) and `main-<short sha>`; the deployment pins the
 # digest. amd64 only, since that is all the deployment runs.
+#
+# Runs once CI passes on `main` (or by hand), then, when the repository
+# variable DEPLOY_DISPATCH_REPO names a repository and the DEPLOY_DISPATCH_TOKEN
+# secret may dispatch to it, sends it a `deploy` event with the tag. That
+# repository holds the deployment and does the rollout; nothing about the
+# deployment lives here.
 name: Deploy images
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -23,13 +31,17 @@ env:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    outputs:
+      tag: main-${{ steps.version.outputs.short }}
     strategy:
       matrix:
         component: [backend, frontend]
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Version
@@ -69,3 +81,22 @@ jobs:
 
       - name: Summary
         run: echo "${{ env.IMAGE_PREFIX }}/securo-${{ matrix.component }}:main-${{ steps.version.outputs.short }}@${{ steps.push.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+
+  dispatch:
+    needs: build
+    # A manual run from another branch builds images but never deploys them.
+    if: github.event_name == 'workflow_run' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the deployment repository to roll out main-<sha>
+        env:
+          REPO: ${{ vars.DEPLOY_DISPATCH_REPO }}
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if [ -z "$REPO" ] || [ -z "$GH_TOKEN" ]; then
+            echo "DEPLOY_DISPATCH_REPO or DEPLOY_DISPATCH_TOKEN not set; images built, nothing dispatched."
+            exit 0
+          fi
+          gh api "repos/$REPO/dispatches" -f event_type=deploy -f "client_payload[tag]=$TAG"
+          echo "Dispatched deploy of $TAG" >> "$GITHUB_STEP_SUMMARY"
