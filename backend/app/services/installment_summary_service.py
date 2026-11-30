@@ -36,7 +36,6 @@ from app.services.viewer_currency import viewer_currency
 
 # "PARC 03/10", " 3/10", "(03/10)" at the end of a description.
 _COUNTER = re.compile(r"[\s(]*(?:PARC(?:ELA)?\.?\s*)?\d{1,2}\s*/\s*\d{1,2}\)?\s*$", re.IGNORECASE)
-PLAN_LIMIT = 8
 
 
 def _month_start(value: date) -> date:
@@ -143,7 +142,8 @@ async def get_installments_summary(
             if plan.lowest_future_number is None or tx.installment_number < plan.lowest_future_number:
                 plan.lowest_future_number = tx.installment_number
 
-    shown = sorted(plans.values(), key=lambda p: (p.remaining_amount, p.installment_amount), reverse=True)
+    # Every purchase, most expensive installment first.
+    shown = sorted(plans.values(), key=lambda p: (-p.installment_amount, -p.remaining_amount, p.description))
     return InstallmentsSummary(
         month=month_key,
         month_total=float(month_total),
@@ -168,6 +168,6 @@ async def get_installments_summary(
                 last_month=p.last_month,
                 in_month=p.in_month,
             )
-            for p in shown[:PLAN_LIMIT]
+            for p in shown
         ],
     )

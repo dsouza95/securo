@@ -96,6 +96,24 @@ async def test_month_total_and_committed(client, auth_headers, session, test_use
 
 
 @pytest.mark.asyncio
+async def test_lists_every_plan_most_expensive_installment_first(client, auth_headers, session, test_user, test_workspace):
+    card = await _card(session, test_user, test_workspace)
+    amounts = ["30.00", "250.00", "75.00", "120.00", "15.00", "400.00", "60.00", "90.00", "200.00", "45.00"]
+    session.add_all([
+        _installment(card, test_user, test_workspace, number=1, total=2, month=_month(0), amount=amount,
+                     description=f"SHOP {i} 01/02", plan_total=str(Decimal(amount) * 2))
+        for i, amount in enumerate(amounts)
+    ])
+    await session.commit()
+
+    response = await client.get("/api/dashboard/installments", params={"month": _month(0).isoformat()}, headers=auth_headers)
+    plans = response.json()["plans"]
+
+    assert len(plans) == len(amounts)
+    assert [p["installment_amount"] for p in plans] == sorted((float(a) for a in amounts), reverse=True)
+
+
+@pytest.mark.asyncio
 async def test_account_filter_and_workspace_boundary(client, auth_headers, session, test_user, test_workspace):
     card = await _card(session, test_user, test_workspace)
     session.add(_installment(card, test_user, test_workspace, number=1, total=2, month=_month(0)))

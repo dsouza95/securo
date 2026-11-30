@@ -508,8 +508,8 @@ export function InstallmentsWidget({ scope }: { scope: DashboardScope }) {
             </div>
           )}
           {data.plans.length > 0 && (
-            <ul className="space-y-2">
-              {data.plans.slice(0, 5).map((plan) => (
+            <ul className="-me-2 max-h-56 space-y-2 overflow-y-auto pe-2" aria-label={t('widgets.installments.title')}>
+              {data.plans.map((plan) => (
                 <li key={`${plan.account_id}-${plan.description}-${plan.last_month}`} className="flex items-center gap-2.5">
                   <span className="min-w-0 flex-1 truncate text-sm" title={plan.description}>{plan.description}</span>
                   <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
