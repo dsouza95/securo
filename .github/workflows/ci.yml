@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, deploy]  # deploy: this fork's production branch
   pull_request:
-    branches: [main]
+    branches: [main, deploy]
   # Dispatched by the fast lane after a squash merge: a push made with
   # GITHUB_TOKEN starts no workflow run, so main would otherwise go unchecked.
   workflow_dispatch:
