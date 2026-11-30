@@ -4161,6 +4161,16 @@
       "none": "No open credit cards.",
       "afterPaying": "{{amount}} left after paying them"
     },
+    "installments": {
+      "title": "Installments",
+      "hint": "Installments billed this month and the money already committed to the months ahead.",
+      "thisMonth": "Billed this month ({{count}})",
+      "committed": "Still to pay",
+      "until": "until {{month}}",
+      "upcoming": "Next months",
+      "none": "No installment purchases.",
+      "left": "{{amount}} left"
+    },
     "assistant": {
       "title": "Ask your agent",
       "libraryHint": "Send a question to your default agent without leaving the dashboard.",

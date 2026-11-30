@@ -4162,6 +4162,16 @@
       "none": "Keine offenen Kreditkarten.",
       "afterPaying": "{{amount}} bleiben nach dem Bezahlen"
     },
+    "installments": {
+      "title": "Ratenzahlungen",
+      "hint": "Diesen Monat abgerechnete Raten und das bereits für die kommenden Monate gebundene Geld.",
+      "thisMonth": "Diesen Monat ({{count}})",
+      "committed": "Noch zu zahlen",
+      "until": "bis {{month}}",
+      "upcoming": "Nächste Monate",
+      "none": "Keine Ratenkäufe.",
+      "left": "noch {{amount}}"
+    },
     "assistant": {
       "title": "Frag deinen Agenten",
       "libraryHint": "Schick deinem Standard-Agenten eine Frage, ohne das Dashboard zu verlassen.",

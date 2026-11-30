@@ -9,6 +9,7 @@ import {
   InvoiceTotalsWidget,
   RecurringRevenueWidget,
   CreditCardsWidget,
+  InstallmentsWidget,
   MonthResultWidget,
   PluginWidget,
   SpendingDistributionWidget,
@@ -23,7 +24,7 @@ import { pluginWidgetEntries } from '@/lib/library'
 import type { Account, DashboardSummary, InstalledPlugin, Invoice, InvoiceSummary, Transaction } from '@/types'
 
 const api = vi.hoisted(() => ({
-  dashboard: { summary: vi.fn(), spendingByCategory: vi.fn(), projectedTransactions: vi.fn() },
+  dashboard: { summary: vi.fn(), spendingByCategory: vi.fn(), projectedTransactions: vi.fn(), installments: vi.fn() },
   budgets: { comparison: vi.fn() },
   accounts: { list: vi.fn() },
   invoices: { summary: vi.fn() },
@@ -177,6 +178,36 @@ describe('CreditCardsWidget', () => {
     api.accounts.list.mockResolvedValue([account({ type: 'checking', current_balance: 100 })])
     renderWithProviders(<CreditCardsWidget scope={PAST} />)
     expect(await screen.findByText(t('widgets.cards.none'))).toBeInTheDocument()
+  })
+})
+
+describe('InstallmentsWidget', () => {
+  it("shows the month's installments, what's still committed, and the purchases", async () => {
+    api.dashboard.installments.mockResolvedValue({
+      month: '2026-03', month_total: 150, month_count: 2, committed_total: 300, active_plans: 2,
+      committed_by_month: [{ month: '2026-04', total: 200 }, { month: '2026-05', total: 100 }],
+      plans: [
+        { description: 'NOTEBOOK STORE', account_id: 'c', current_number: 2, total_installments: 4, installment_amount: 100,
+          remaining_count: 2, remaining_amount: 200, last_month: '2026-05', in_month: true },
+      ],
+    })
+    renderWithProviders(<InstallmentsWidget scope={PAST} />)
+    expect(await screen.findByText(usd(150))).toBeInTheDocument()
+    expect(api.dashboard.installments).toHaveBeenCalledWith('2026-03-01', undefined)
+    expect(screen.getByText(t('widgets.installments.thisMonth', { count: 2 }))).toBeInTheDocument()
+    expect(screen.getByText(usd(300))).toBeInTheDocument()
+    expect(screen.getByText('NOTEBOOK STORE')).toBeInTheDocument()
+    expect(screen.getByText('2/4')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('passes the active collection and says when there are none', async () => {
+    api.dashboard.installments.mockResolvedValue({
+      month: '2026-03', month_total: 0, month_count: 0, committed_total: 0, active_plans: 0, committed_by_month: [], plans: [],
+    })
+    renderWithProviders(<InstallmentsWidget scope={{ ...PAST, activeAccountIds: ['c'] }} />)
+    expect(await screen.findByText(t('widgets.installments.none'))).toBeInTheDocument()
+    expect(api.dashboard.installments).toHaveBeenCalledWith('2026-03-01', ['c'])
   })
 })
 

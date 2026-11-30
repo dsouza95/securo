@@ -4176,6 +4176,16 @@
       "none": "Ninguna tarjeta de crédito abierta.",
       "afterPaying": "{{amount}} quedan tras pagarlas"
     },
+    "installments": {
+      "title": "Cuotas",
+      "hint": "Cuotas facturadas este mes y el dinero ya comprometido en los próximos meses.",
+      "thisMonth": "Este mes ({{count}})",
+      "committed": "Pendiente de pagar",
+      "until": "hasta {{month}}",
+      "upcoming": "Próximos meses",
+      "none": "No hay compras en cuotas.",
+      "left": "quedan {{amount}}"
+    },
     "assistant": {
       "title": "Pregunta a tu agente",
       "libraryHint": "Envía una pregunta a tu agente predeterminado sin salir del panel.",

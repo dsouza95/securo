@@ -4161,6 +4161,16 @@
       "none": "Nincs nyitott hitelkártya.",
       "afterPaying": "Kifizetés után {{amount}} marad"
     },
+    "installments": {
+      "title": "Részletek",
+      "hint": "Az ebben a hónapban terhelt részletek és a következő hónapokra már lekötött összeg.",
+      "thisMonth": "Ebben a hónapban ({{count}})",
+      "committed": "Még fizetendő",
+      "until": "{{month}}-ig",
+      "upcoming": "Következő hónapok",
+      "none": "Nincs részletre vásárolt tétel.",
+      "left": "még {{amount}}"
+    },
     "assistant": {
       "title": "Kérdezd az ügynöködet",
       "libraryHint": "Küldj kérdést az alapértelmezett ügynöködnek az irányítópult elhagyása nélkül.",

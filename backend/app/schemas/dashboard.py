@@ -113,3 +113,36 @@ class ProjectedTransaction(BaseModel):
     # Split template: `category_*` are empty and the parts are listed here.
     has_category_lines: bool = False
     category_lines: list[ProjectedCategoryLine] = []
+
+
+class InstallmentMonthTotal(BaseModel):
+    month: str  # YYYY-MM
+    total: float
+
+
+class InstallmentPlan(BaseModel):
+    """One purchase split into installments, as seen from the month on screen."""
+
+    description: str
+    account_id: str
+    # The installment billed in the month on screen (or the last one before it).
+    current_number: int
+    total_installments: int
+    installment_amount: float
+    # Installments billed after the month on screen, and what they add up to.
+    remaining_count: int
+    remaining_amount: float
+    last_month: Optional[str]  # YYYY-MM of the final installment
+    in_month: bool
+
+
+class InstallmentsSummary(BaseModel):
+    month: str  # YYYY-MM
+    # Installments billed in the month on screen.
+    month_total: float
+    month_count: int
+    # Installments billed after it: money already committed.
+    committed_total: float
+    committed_by_month: list[InstallmentMonthTotal]
+    active_plans: int
+    plans: list[InstallmentPlan]

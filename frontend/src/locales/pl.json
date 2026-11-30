@@ -4319,6 +4319,16 @@
       "none": "Brak otwartych kart kredytowych.",
       "afterPaying": "Po spłacie zostanie {{amount}}"
     },
+    "installments": {
+      "title": "Raty",
+      "hint": "Raty naliczone w tym miesiącu i pieniądze już zaplanowane na kolejne miesiące.",
+      "thisMonth": "W tym miesiącu ({{count}})",
+      "committed": "Pozostało do zapłaty",
+      "until": "do {{month}}",
+      "upcoming": "Kolejne miesiące",
+      "none": "Brak zakupów na raty.",
+      "left": "zostało {{amount}}"
+    },
     "assistant": {
       "title": "Zapytaj agenta",
       "libraryHint": "Wyślij pytanie do domyślnego agenta bez wychodzenia z pulpitu.",

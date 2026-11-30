@@ -4353,6 +4353,16 @@
       "none": "Žiadne otvorené kreditné karty.",
       "afterPaying": "Po zaplatení zostane {{amount}}"
     },
+    "installments": {
+      "title": "Splátky",
+      "hint": "Splátky vyúčtované tento mesiac a peniaze už viazané na ďalšie mesiace.",
+      "thisMonth": "Tento mesiac ({{count}})",
+      "committed": "Zostáva zaplatiť",
+      "until": "do {{month}}",
+      "upcoming": "Ďalšie mesiace",
+      "none": "Žiadne nákupy na splátky.",
+      "left": "zostáva {{amount}}"
+    },
     "assistant": {
       "title": "Opýtajte sa agenta",
       "libraryHint": "Pošlite otázku predvolenému agentovi bez opustenia prehľadu.",

@@ -4161,6 +4161,16 @@
       "none": "利用中のクレジットカードはありません。",
       "afterPaying": "支払い後の残り {{amount}}"
     },
+    "installments": {
+      "title": "分割払い",
+      "hint": "今月請求される分割払いと、今後の月にすでに確定している金額。",
+      "thisMonth": "今月の請求 ({{count}})",
+      "committed": "残りの支払い",
+      "until": "{{month}}まで",
+      "upcoming": "今後の月",
+      "none": "分割払いの購入はありません。",
+      "left": "残り {{amount}}"
+    },
     "assistant": {
       "title": "エージェントに質問",
       "libraryHint": "ダッシュボードから既定のエージェントに質問を送れます。",

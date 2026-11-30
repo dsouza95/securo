@@ -444,6 +444,91 @@ export function FlaggedWidget({ scope, onOpen }: { scope: DashboardScope; onOpen
 }
 
 /** What the open credit cards owe, and the balance left once they're paid. */
+/** How many future months the installments chart shows. */
+const INSTALLMENT_MONTHS = 12
+
+export function InstallmentsWidget({ scope }: { scope: DashboardScope }) {
+  const { t } = useTranslation()
+  const locale = useDisplayLocale()
+  const dateLocale = useDateLocale()
+  const { mask } = usePrivacyMode()
+  const accountIds = scope.activeAccountIds ?? undefined
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['dashboard', 'installments', scope.month, accountIds],
+    queryFn: () => dashboard.installments(`${scope.month}-01`, accountIds),
+    enabled: !scope.noAccounts,
+  })
+  const money = (value: number) => mask(formatCurrency(value, scope.currency, locale))
+  const monthName = (yearMonth: string, withYear = false) =>
+    new Date(`${yearMonth}-01T00:00:00`).toLocaleDateString(dateLocale, withYear ? { month: 'short', year: 'numeric' } : { month: 'short' })
+  // The next months, with the empty ones kept so the bars read as a timeline.
+  const ahead = Array.from({ length: INSTALLMENT_MONTHS }, (_, i) => shiftMonth(scope.month, i + 1))
+  const byMonth = new Map((data?.committed_by_month ?? []).map((row) => [row.month, row.total]))
+  const peak = Math.max(0, ...ahead.map((m) => byMonth.get(m) ?? 0))
+  const lastMonth = data?.committed_by_month.at(-1)?.month
+  const empty = !data || (data.month_count === 0 && data.committed_total === 0)
+
+  return (
+    <WidgetCard title={t('widgets.installments.title')}>
+      {isLoading ? (
+        <Skeleton className="h-40 w-full" />
+      ) : isError ? (
+        <Failed onRetry={() => void refetch()} />
+      ) : scope.noAccounts || empty ? (
+        <Empty>{t('widgets.installments.none')}</Empty>
+      ) : (
+        <div className="flex flex-1 flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground">{t('widgets.installments.thisMonth', { count: data.month_count })}</p>
+              <p className="text-xl font-bold tabular-nums">{money(data.month_total)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t('widgets.installments.committed')}</p>
+              <p className="text-xl font-bold tabular-nums">{money(data.committed_total)}</p>
+              {lastMonth && (
+                <p className="text-xs text-muted-foreground">{t('widgets.installments.until', { month: monthName(lastMonth, true) })}</p>
+              )}
+            </div>
+          </div>
+          {peak > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">{t('widgets.installments.upcoming')}</p>
+              <div className="flex h-16 items-end gap-1" role="list">
+                {ahead.map((m) => {
+                  const total = byMonth.get(m) ?? 0
+                  return (
+                    <div key={m} role="listitem" className="flex flex-1 flex-col items-center gap-1" title={`${monthName(m, true)}: ${money(total)}`}>
+                      <div className="w-full rounded-sm bg-primary/70" style={{ height: `${total > 0 ? Math.max(4, (total / peak) * 48) : 0}px` }} />
+                      <span className="text-[10px] leading-none text-muted-foreground">{monthName(m).slice(0, 3)}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {data.plans.length > 0 && (
+            <ul className="space-y-2">
+              {data.plans.slice(0, 5).map((plan) => (
+                <li key={`${plan.account_id}-${plan.description}-${plan.last_month}`} className="flex items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-sm" title={plan.description}>{plan.description}</span>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+                    {plan.current_number}/{plan.total_installments}
+                  </span>
+                  <span className="w-24 text-end text-sm font-semibold tabular-nums">{money(plan.installment_amount)}</span>
+                  <span className="hidden w-28 text-end text-xs tabular-nums text-muted-foreground @sm:inline">
+                    {t('widgets.installments.left', { amount: money(plan.remaining_amount) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </WidgetCard>
+  )
+}
+
 export function CreditCardsWidget({ scope }: { scope: DashboardScope }) {
   const { t } = useTranslation()
   const locale = useDisplayLocale()
