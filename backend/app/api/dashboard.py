@@ -9,8 +9,8 @@ from app.core.database import get_async_session
 from app.core.workspace_context import WorkspaceContext, current_workspace
 from app.api.reports import plugin_view_response
 from app.schemas.report import PluginReportResponse
-from app.schemas.dashboard import DashboardSummary, SpendingByCategory, MonthlyTrend, ProjectedTransaction, BalanceHistory
-from app.services import dashboard_service
+from app.schemas.dashboard import DashboardSummary, SpendingByCategory, MonthlyTrend, ProjectedTransaction, BalanceHistory, InstallmentsSummary
+from app.services import dashboard_service, installment_summary_service
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -38,6 +38,19 @@ async def get_spending_by_category(
     session: AsyncSession = Depends(get_async_session),
 ):
     return await dashboard_service.get_spending_by_category(
+        session, ctx.workspace.id, ctx.user_id, month, account_ids
+    )
+
+
+@router.get("/installments", response_model=InstallmentsSummary)
+async def get_installments(
+    month: Optional[date] = Query(None),
+    account_ids: Optional[list[uuid.UUID]] = Query(None),
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Installments billed in the month and those still to come (committed)."""
+    return await installment_summary_service.get_installments_summary(
         session, ctx.workspace.id, ctx.user_id, month, account_ids
     )
 

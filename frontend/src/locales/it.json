@@ -4176,6 +4176,16 @@
       "none": "Nessuna carta di credito aperta.",
       "afterPaying": "{{amount}} restano dopo il pagamento"
     },
+    "installments": {
+      "title": "Rate",
+      "hint": "Rate addebitate questo mese e il denaro già impegnato nei prossimi mesi.",
+      "thisMonth": "Questo mese ({{count}})",
+      "committed": "Ancora da pagare",
+      "until": "fino a {{month}}",
+      "upcoming": "Prossimi mesi",
+      "none": "Nessun acquisto a rate.",
+      "left": "restano {{amount}}"
+    },
     "assistant": {
       "title": "Chiedi al tuo agente",
       "libraryHint": "Invia una domanda al tuo agente predefinito senza lasciare la dashboard.",

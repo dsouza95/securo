@@ -4175,6 +4175,16 @@
       "none": "Nenhum cartão de crédito aberto.",
       "afterPaying": "{{amount}} sobram depois de pagar"
     },
+    "installments": {
+      "title": "Prestações",
+      "hint": "Prestações deste mês e o dinheiro já comprometido nos próximos meses.",
+      "thisMonth": "Neste mês ({{count}})",
+      "committed": "Ainda por pagar",
+      "until": "até {{month}}",
+      "upcoming": "Próximos meses",
+      "none": "Nenhuma compra a prestações.",
+      "left": "faltam {{amount}}"
+    },
     "assistant": {
       "title": "Pergunte ao seu agente",
       "libraryHint": "Envie uma pergunta ao seu agente predefinido sem sair do painel.",

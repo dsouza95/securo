@@ -4163,6 +4163,16 @@
       "none": "Geen open creditcards.",
       "afterPaying": "{{amount}} over na betaling"
     },
+    "installments": {
+      "title": "Termijnen",
+      "hint": "Termijnen die deze maand worden afgeschreven en het geld dat al vastligt voor de komende maanden.",
+      "thisMonth": "Deze maand ({{count}})",
+      "committed": "Nog te betalen",
+      "until": "tot {{month}}",
+      "upcoming": "Komende maanden",
+      "none": "Geen aankopen in termijnen.",
+      "left": "nog {{amount}}"
+    },
     "assistant": {
       "title": "Vraag het je agent",
       "libraryHint": "Stuur een vraag naar je standaardagent zonder het dashboard te verlaten.",

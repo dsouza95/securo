@@ -4176,6 +4176,16 @@
       "none": "Aucune carte de crédit ouverte.",
       "afterPaying": "{{amount}} restants après paiement"
     },
+    "installments": {
+      "title": "Paiements échelonnés",
+      "hint": "Échéances facturées ce mois-ci et l'argent déjà engagé pour les mois à venir.",
+      "thisMonth": "Facturé ce mois-ci ({{count}})",
+      "committed": "Reste à payer",
+      "until": "jusqu'en {{month}}",
+      "upcoming": "Mois à venir",
+      "none": "Aucun achat échelonné.",
+      "left": "reste {{amount}}"
+    },
     "assistant": {
       "title": "Demandez à votre agent",
       "libraryHint": "Envoyez une question à votre agent par défaut sans quitter le tableau de bord.",

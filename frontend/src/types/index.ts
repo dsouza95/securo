@@ -1405,6 +1405,31 @@ export interface RecurringMonthSummary {
   unconverted_count: number
 }
 
+export interface InstallmentPlan {
+  description: string
+  account_id: string
+  /** The installment billed in the month on screen, or the last one before it. */
+  current_number: number
+  total_installments: number
+  installment_amount: number
+  /** Installments billed after the month on screen, and what they add up to. */
+  remaining_count: number
+  remaining_amount: number
+  /** `YYYY-MM` of the final installment. */
+  last_month: string | null
+  in_month: boolean
+}
+
+export interface InstallmentsSummary {
+  month: string
+  month_total: number
+  month_count: number
+  committed_total: number
+  committed_by_month: { month: string; total: number }[]
+  active_plans: number
+  plans: InstallmentPlan[]
+}
+
 export interface ProjectedTransaction {
   recurring_id: string
   account_id: string | null

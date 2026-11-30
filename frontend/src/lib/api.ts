@@ -111,6 +111,7 @@ import type {
   DashboardSummary,
   SpendingByCategory,
   MonthlyTrend,
+  InstallmentsSummary,
   BalanceHistory,
   PaginatedTransactions,
   ReportResponse,
@@ -1631,6 +1632,11 @@ export const dashboard = {
   spendingByCategory: async (month?: string, accountIds?: string[]): Promise<SpendingByCategory[]> => {
     const extra = acctIdsParam(accountIds)
     const { data } = await api.get('/dashboard/spending-by-category', { params: { month, ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
+    return data
+  },
+  installments: async (month?: string, accountIds?: string[]): Promise<InstallmentsSummary> => {
+    const extra = acctIdsParam(accountIds)
+    const { data } = await api.get('/dashboard/installments', { params: { month, ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
     return data
   },
   monthlyTrend: async (months = 6, accountIds?: string[]): Promise<MonthlyTrend[]> => {

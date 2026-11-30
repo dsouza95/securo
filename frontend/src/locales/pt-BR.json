@@ -4176,6 +4176,16 @@
       "none": "Nenhum cartão de crédito aberto.",
       "afterPaying": "{{amount}} sobram depois de pagar"
     },
+    "installments": {
+      "title": "Parcelas",
+      "hint": "Parcelas desta fatura e o que já está comprometido nos próximos meses.",
+      "thisMonth": "Nesta fatura ({{count}})",
+      "committed": "Ainda a pagar",
+      "until": "até {{month}}",
+      "upcoming": "Próximos meses",
+      "none": "Nenhuma compra parcelada.",
+      "left": "faltam {{amount}}"
+    },
     "assistant": {
       "title": "Pergunte ao seu agente",
       "libraryHint": "Mande uma pergunta para o seu agente padrão sem sair do painel.",
