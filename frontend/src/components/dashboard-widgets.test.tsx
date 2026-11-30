@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 
 import {
   AgingWidget,
@@ -199,6 +199,23 @@ describe('InstallmentsWidget', () => {
     expect(screen.getByText('NOTEBOOK STORE')).toBeInTheDocument()
     expect(screen.getByText('2/4')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('lists every purchase in the order given, in a scrollable list', async () => {
+    const plans = Array.from({ length: 9 }, (_, i) => ({
+      description: `SHOP ${i}`, account_id: 'c', current_number: 1, total_installments: 3, installment_amount: 900 - i * 100,
+      remaining_count: 2, remaining_amount: 2 * (900 - i * 100), last_month: '2026-05', in_month: true,
+    }))
+    api.dashboard.installments.mockResolvedValue({
+      month: '2026-03', month_total: 100, month_count: 9, committed_total: 200, active_plans: 9,
+      committed_by_month: [{ month: '2026-04', total: 200 }], plans,
+    })
+    renderWithProviders(<InstallmentsWidget scope={PAST} />)
+    const list = await screen.findByRole('list', { name: t('widgets.installments.title') })
+    expect(list).toHaveClass('overflow-y-auto')
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent?.match(/SHOP \d/)?.[0])).toEqual(
+      plans.map((plan) => plan.description),
+    )
   })
 
   it('passes the active collection and says when there are none', async () => {
