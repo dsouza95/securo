@@ -3098,8 +3098,11 @@ async def test_cash_flow_yearly_recurring(session: AsyncSession, test_user, test
         date.today(), source="opening_balance",
     )
     today = date.today()
-    # Schedule it 30 days out so it falls inside both 1mo+ and 12mo windows
-    nxt = today + timedelta(days=30)
+    # Mid next month: inside both windows, while the next year's occurrence
+    # falls past the 12-month window, which ends with the month 12 months
+    # ahead. `today + 30 days` stayed in the current month on the 1st of a
+    # 31-day month, and next year's then counted too.
+    nxt = _next_first_of_month(today) + timedelta(days=14)
     await _make_recurring(
         session, test_user.id, account.id,
         amount=1200, txn_type="debit", frequency="yearly",
