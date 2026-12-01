@@ -71,6 +71,7 @@ import { CommandPalette } from '@/components/command-palette'
 import { useCommandPaletteHotkey } from '@/hooks/use-command-palette-hotkey'
 import { GlobalChatPanel } from '@/components/global-chat-panel'
 import { useFeatureFlags } from '@/hooks/use-feature-flags'
+import { resubscribeOnOpen } from '@/lib/web-push'
 import { Bot, Flag, Plus, Puzzle, Search, Sparkles } from 'lucide-react'
 import { useAppTheme } from '@/hooks/use-app-theme'
 import { LibraryProvider } from '@/components/library-provider'
@@ -130,7 +131,12 @@ export function AppLayout() {
   useCommandPaletteHotkey(setPaletteOpen)
   // Tailwind's `lg`. Only the bell on screen mounts, as each one polls.
   const isDesktop = useMediaQuery('(min-width: 64rem)')
-  const { agentsEnabled } = useFeatureFlags()
+  const { agentsEnabled, webPushEnabled } = useFeatureFlags()
+  // iOS drops push subscriptions silently: a device that turned push on
+  // subscribes again each time the app opens (ADR 0051).
+  useEffect(() => {
+    if (webPushEnabled) void resubscribeOnOpen()
+  }, [webPushEnabled])
   const {
     hasModule,
     isLoading: workspaceLoading,

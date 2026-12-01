@@ -4438,6 +4438,19 @@
       "batch": "{{actor}} added shared expenses: {{number}}",
       "share": "Your share in {{group}}: {{amount}}",
       "paid": "{{actor}} recorded a payment"
+    },
+    "push": {
+      "title": "Push notifications on this device",
+      "hint": "Budget alerts arrive even with Securo closed. Pick other kinds in the Push column below.",
+      "unsupported": "This browser can't receive push notifications.",
+      "installFirst": "On iPhone and iPad, add Securo to the Home Screen and open it from there to turn on push notifications.",
+      "blocked": "Notifications are blocked for Securo. Allow them in the browser or device settings, then come back.",
+      "enableError": "Could not turn on push notifications on this device.",
+      "disableError": "Could not turn off push notifications on this device."
+    },
+    "channel": {
+      "in_app": "App",
+      "web_push": "Push"
     }
   },
   "accessLog": {

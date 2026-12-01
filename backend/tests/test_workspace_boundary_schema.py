@@ -31,6 +31,7 @@ GLOBAL: dict[str, str] = {
 USER_OWNED: dict[str, str] = {
     "users": "the account itself",
     "user_passkeys": "a user's sign-in credentials",
+    "push_subscriptions": "a user's devices for push notifications, across their workspaces (ADR 0051)",
     "agent_llm_connections": "a user's own LLM provider keys",
     "agent_llm_usage": "a user's LLM usage log; outlives the agent or conversation",
 }

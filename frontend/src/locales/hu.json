@@ -4438,6 +4438,19 @@
       "batch": "{{actor}} közös kiadásokat adott hozzá: {{number}}",
       "share": "A te részed itt: {{group}}: {{amount}}",
       "paid": "{{actor}} fizetést rögzített"
+    },
+    "push": {
+      "title": "Push-értesítések ezen az eszközön",
+      "hint": "A költségvetési figyelmeztetések akkor is megérkeznek, ha a Securo be van zárva. Más típusokat lent, a Push oszlopban választhatsz.",
+      "unsupported": "Ez a böngésző nem tud push-értesítéseket fogadni.",
+      "installFirst": "iPhone-on és iPaden add hozzá a Securót a Főképernyőhöz, és onnan nyisd meg a push-értesítések bekapcsolásához.",
+      "blocked": "Az értesítések le vannak tiltva a Securo számára. Engedélyezd őket a böngésző vagy az eszköz beállításaiban, majd térj vissza.",
+      "enableError": "Nem sikerült bekapcsolni a push-értesítéseket ezen az eszközön.",
+      "disableError": "Nem sikerült kikapcsolni a push-értesítéseket ezen az eszközön."
+    },
+    "channel": {
+      "in_app": "Alkalmazás",
+      "web_push": "Push"
     }
   },
   "accessLog": {

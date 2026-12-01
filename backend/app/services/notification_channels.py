@@ -4,7 +4,8 @@ Inside the app is a channel that is always there and sends nothing: the rows
 are the message. Any other is a `Channel` in `_CHANNELS`, and nothing in
 `notification_service` knows which: it says a notification asks for attention,
 `queue` writes one delivery per channel the person wants it on, and `deliver`
-sends them. With no channel registered, as today, both do nothing.
+sends them. With no channel registered both do nothing. Web push is the one
+shipped (ADR 0051).
 """
 from __future__ import annotations
 
@@ -43,6 +44,8 @@ class Message:
     kind: str
     data: dict[str, Any]
     locale: Optional[str]
+    #: Which notification: a channel that can replace what it sent keys it by this.
+    notification_id: Optional[uuid.UUID] = None
 
 
 class Refused(Exception):
@@ -58,6 +61,9 @@ class Channel(ABC):
 
     #: Stored with preferences and deliveries, so it never changes.
     name: str
+    #: Kinds it carries for someone it reaches who never chose otherwise. Empty
+    #: unless reaching someone already means they asked (a device they set up).
+    default_kinds: frozenset[str] = frozenset()
 
     @abstractmethod
     async def reaches(self, session: AsyncSession, user: User) -> bool:
@@ -82,12 +88,18 @@ def external() -> list[str]:
 
 
 def _register_configured() -> None:
-    """Register each channel whose setting is on. None is shipped yet.
+    """Register each channel whose setting is on.
 
     Run when this module is imported, so the API, the worker, the MCP server
     and the CLI all know the same ones: a notification raised where a channel
     isn't registered would never be queued for it. A channel's own imports go
     under its `if`, so one that is off costs nothing (ADR 0004)."""
+    from app.core.config import get_settings
+
+    if get_settings().web_push_enabled:
+        from app.services.web_push import WebPushChannel
+
+        register(WebPushChannel())
 
 
 _register_configured()
@@ -104,9 +116,13 @@ def _aware(value: datetime) -> datetime:
 # --- Preferences ------------------------------------------------------------
 
 
-def _default(channel: str) -> bool:
-    """Inside the app unless turned off; anywhere else only when asked for."""
-    return channel == IN_APP
+def _default(channel: str, kind: str) -> bool:
+    """Inside the app unless turned off; anywhere else only when asked for,
+    or for the kinds a channel set up by the person carries by default."""
+    if channel == IN_APP:
+        return True
+    registered = _CHANNELS.get(channel)
+    return registered is not None and kind in registered.default_kinds
 
 
 async def available_to(session: AsyncSession, user: User) -> list[str]:
@@ -127,7 +143,7 @@ async def preferences(
 
 
 def wants(chosen: dict[tuple[str, str], bool], kind: str, channel: str) -> bool:
-    return chosen.get((kind, channel), _default(channel))
+    return chosen.get((kind, channel), _default(channel, kind))
 
 
 async def set_preference(
@@ -291,4 +307,5 @@ async def _message(
         kind=row.kind,
         data=dict(row.data),
         locale=(user.preferences or {}).get("language"),
+        notification_id=row.id,
     )

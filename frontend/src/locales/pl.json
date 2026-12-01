@@ -4600,6 +4600,19 @@
       "batch": "{{actor}}: dodano wspólne wydatki: {{number}}",
       "share": "Twoja część w {{group}}: {{amount}}",
       "paid": "{{actor}}: zapisano płatność"
+    },
+    "push": {
+      "title": "Powiadomienia push na tym urządzeniu",
+      "hint": "Alerty budżetowe przychodzą nawet przy zamkniętym Securo. Inne rodzaje wybierz w kolumnie Push poniżej.",
+      "unsupported": "Ta przeglądarka nie może odbierać powiadomień push.",
+      "installFirst": "Na iPhonie i iPadzie dodaj Securo do ekranu początkowego i otwórz je stamtąd, aby włączyć powiadomienia push.",
+      "blocked": "Powiadomienia dla Securo są zablokowane. Zezwól na nie w ustawieniach przeglądarki lub urządzenia i wróć tutaj.",
+      "enableError": "Nie udało się włączyć powiadomień push na tym urządzeniu.",
+      "disableError": "Nie udało się wyłączyć powiadomień push na tym urządzeniu."
+    },
+    "channel": {
+      "in_app": "Aplikacja",
+      "web_push": "Push"
     }
   },
   "accessLog": {

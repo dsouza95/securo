@@ -24,5 +24,7 @@ async def get_app_info():
             # Document reading rides on the agents module (ADR 0037); each
             # workspace turns it on by picking one of its LLM connections.
             "document_ai": feature_flag("AGENTS_ENABLED"),
+            # Push notifications to devices (ADR 0051).
+            "web_push": get_settings().web_push_enabled,
         },
     }

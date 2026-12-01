@@ -4440,6 +4440,19 @@
       "batch": "{{actor}} heeft gedeelde uitgaven toegevoegd: {{number}}",
       "share": "Jouw deel in {{group}}: {{amount}}",
       "paid": "{{actor}} heeft een betaling vastgelegd"
+    },
+    "push": {
+      "title": "Pushmeldingen op dit apparaat",
+      "hint": "Budgetwaarschuwingen komen ook binnen als Securo gesloten is. Kies andere soorten in de kolom Push hieronder.",
+      "unsupported": "Deze browser kan geen pushmeldingen ontvangen.",
+      "installFirst": "Zet Securo op iPhone en iPad op het beginscherm en open het van daaruit om pushmeldingen aan te zetten.",
+      "blocked": "Meldingen zijn geblokkeerd voor Securo. Sta ze toe in de instellingen van de browser of het apparaat en kom dan terug.",
+      "enableError": "Pushmeldingen konden op dit apparaat niet worden aangezet.",
+      "disableError": "Pushmeldingen konden op dit apparaat niet worden uitgezet."
+    },
+    "channel": {
+      "in_app": "App",
+      "web_push": "Push"
     }
   },
   "accessLog": {

@@ -59,6 +59,8 @@ export default defineConfig(async ({ mode }) => {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/i\//],
           cleanupOutdatedCaches: true,
+          // Shows push notifications and opens the app on a tap (ADR 0051).
+          importScripts: ['/push-sw.js'],
         },
       }),
     ],

@@ -234,6 +234,32 @@ class Settings(BaseSettings):
             raise ValueError("PASSWORD_RESET_TOKEN_MINUTES must be positive")
         return self
 
+    # Push notifications to browsers and the installed app, the iOS Home Screen
+    # one included (ADR 0051). Off, nothing is imported, mounted or scheduled.
+    web_push_enabled: bool = False
+    # The instance's VAPID key: base64url of the raw P-256 private key, as
+    # `python -m app.cli generate-vapid-keys` prints it. The public half is
+    # derived from it. Changing it orphans every device that subscribed.
+    vapid_private_key: SecretStr = SecretStr("")
+    # Who push services contact about this instance: mailto: or https://.
+    vapid_subject: str = ""
+
+    @model_validator(mode="after")
+    def validate_web_push_settings(self):
+        if not self.web_push_enabled:
+            return self
+        if not self.vapid_private_key.get_secret_value():
+            raise ValueError("VAPID_PRIVATE_KEY is required when WEB_PUSH_ENABLED is true")
+        if not self.vapid_subject.startswith(("mailto:", "https://")):
+            raise ValueError("VAPID_SUBJECT must start with mailto: or https:// when WEB_PUSH_ENABLED is true")
+        from app.core.vapid import public_key
+
+        try:
+            public_key(self.vapid_private_key.get_secret_value())
+        except ValueError as error:
+            raise ValueError(f"VAPID_PRIVATE_KEY is not a valid key: {error}") from None
+        return self
+
     # OIDC login (works with Authentik, Pocket ID, and other standard OIDC providers)
     oidc_enabled: bool = False
     oidc_provider_name: str = "OIDC"

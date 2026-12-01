@@ -292,6 +292,12 @@ app.include_router(access_log_router)
 app.include_router(info_router)
 
 
+# Push notifications (ADR 0051): with WEB_PUSH_ENABLED off, nothing of it is imported.
+if get_settings().web_push_enabled:
+    from app.api.web_push import router as web_push_router
+
+    app.include_router(web_push_router)
+
 # Optional agents/MCP/LLM module — fully gated by AGENTS_ENABLED so users
 # who don't want this feature pay zero cost (no imports, no routes, no
 # background tasks). The module itself is self-contained in app/agents/.

@@ -7,6 +7,7 @@ import type { User } from '@/types'
 import { AuthContext, type LoginResult } from '@/contexts/auth-context'
 import { endProviderSession } from '@/lib/provider-logout'
 import { reconnectDelay } from '@/lib/reconnect-delay'
+import { forgetDevice } from '@/lib/web-push'
 
 /** Marks a session that came from the OIDC provider (issue #1623). */
 const OIDC_SESSION_KEY = 'oidc_session'
@@ -182,6 +183,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     const signedInWithOidc = localStorage.getItem(OIDC_SESSION_KEY) === '1'
     const generationAtSignOut = signInGeneration.current
+    // Whoever signs in next on this device doesn't get this person's alerts.
+    void forgetDevice()
     localStorage.removeItem('token')
     localStorage.removeItem(OIDC_SESSION_KEY)
     setToken(null)

@@ -4634,6 +4634,19 @@
       "batch": "{{actor}}: pridané zdieľané výdavky: {{number}}",
       "share": "Váš podiel v skupine {{group}}: {{amount}}",
       "paid": "{{actor}}: zaznamenaná platba"
+    },
+    "push": {
+      "title": "Push upozornenia na tomto zariadení",
+      "hint": "Upozornenia na rozpočet prídu, aj keď je Securo zatvorené. Ďalšie druhy vyberte v stĺpci Push nižšie.",
+      "unsupported": "Tento prehliadač nemôže prijímať push upozornenia.",
+      "installFirst": "Na iPhone a iPade pridajte Securo na plochu a otvorte ho odtiaľ, aby ste mohli zapnúť push upozornenia.",
+      "blocked": "Upozornenia sú pre Securo zablokované. Povoľte ich v nastaveniach prehliadača alebo zariadenia a vráťte sa.",
+      "enableError": "Push upozornenia sa na tomto zariadení nepodarilo zapnúť.",
+      "disableError": "Push upozornenia sa na tomto zariadení nepodarilo vypnúť."
+    },
+    "channel": {
+      "in_app": "Aplikácia",
+      "web_push": "Push"
     }
   },
   "accessLog": {
