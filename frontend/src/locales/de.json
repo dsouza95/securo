@@ -4439,6 +4439,19 @@
       "batch": "{{actor}} hat geteilte Ausgaben hinzugefügt: {{number}}",
       "share": "Dein Anteil in {{group}}: {{amount}}",
       "paid": "{{actor}} hat eine Zahlung erfasst"
+    },
+    "push": {
+      "title": "Push-Benachrichtigungen auf diesem Gerät",
+      "hint": "Budgetwarnungen kommen auch, wenn Securo geschlossen ist. Weitere Arten wählst du unten in der Spalte Push.",
+      "unsupported": "Dieser Browser kann keine Push-Benachrichtigungen empfangen.",
+      "installFirst": "Füge Securo auf iPhone und iPad zum Home-Bildschirm hinzu und öffne es von dort, um Push-Benachrichtigungen einzuschalten.",
+      "blocked": "Benachrichtigungen sind für Securo blockiert. Erlaube sie in den Browser- oder Geräteeinstellungen und komm dann zurück.",
+      "enableError": "Push-Benachrichtigungen konnten auf diesem Gerät nicht eingeschaltet werden.",
+      "disableError": "Push-Benachrichtigungen konnten auf diesem Gerät nicht ausgeschaltet werden."
+    },
+    "channel": {
+      "in_app": "App",
+      "web_push": "Push"
     }
   },
   "accessLog": {

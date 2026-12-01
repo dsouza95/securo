@@ -16,6 +16,14 @@ os.environ.setdefault("AGENTS_BUILTIN_MCP_URL", "http://test-mcp:8765/mcp")
 # Settings(_secrets_dir=...) tests still exercise secret-file loading.
 os.environ["SECRET_KEY"] = "synthetic-test-signing-key-not-for-production"
 os.environ["CREDENTIALS_DIRECTORY"] = ""
+# Push notifications on, as agents, so their routes and channel are mounted and
+# covered by the route sweeps (ADR 0051). The key is made up for this run.
+os.environ.setdefault("WEB_PUSH_ENABLED", "true")
+os.environ.setdefault("VAPID_SUBJECT", "mailto:tests@example.com")
+if "VAPID_PRIVATE_KEY" not in os.environ:
+    from app.core.vapid import generate as _generate_vapid  # noqa: E402
+
+    os.environ["VAPID_PRIVATE_KEY"] = _generate_vapid()[0]
 
 # pgvector's Vector type only compiles on PostgreSQL. Tests use SQLite, so
 # we shim it with JSON before any model module imports it. Production runs

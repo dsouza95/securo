@@ -110,6 +110,8 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/notifications/{notification_id}/read"): "per-user read state, any member",
     ("PUT", "/api/notifications/preferences/{kind}/{channel}"): "the requester's own preference, any member",
     ("POST", "/api/notifications/read-all"): "per-user read state, any member",
+    ("PUT", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0051)",
+    ("DELETE", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0051)",
     # How a member arranged their own view of the workspace (dashboard
     # widgets, listed reports), keyed by their user id. Workspace data is
     # untouched, so a viewer may arrange their view too.

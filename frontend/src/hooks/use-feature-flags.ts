@@ -23,5 +23,6 @@ export function useFeatureFlags() {
     benchmarksEnabled: data?.features?.performance_benchmarks !== false,
     pluginsEnabled: !!data?.features?.plugins,
     documentAiEnabled: !!data?.features?.document_ai,
+    webPushEnabled: !!data?.features?.web_push,
   }
 }

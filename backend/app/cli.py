@@ -154,11 +154,17 @@ def main() -> None:
         asyncio.run(restamp_primary_amounts(sys.argv[2] if len(sys.argv) > 2 else None))
     elif command == "apply-row-security" and len(sys.argv) == 3:
         asyncio.run(apply_row_security(sys.argv[2]))
+    elif command == "generate-vapid-keys":
+        from app.core.vapid import generate
+
+        private, public = generate()
+        print(f"VAPID_PRIVATE_KEY={private}")
+        print(f"# public key (derived, nothing to set): {public}")
     else:
         print(f"Unknown command: {command}")
         print(
             "Available commands: create-user, generate-recurring, restamp-primary-amounts, "
-            "apply-row-security <role>"
+            "apply-row-security <role>, generate-vapid-keys"
         )
         sys.exit(1)
 

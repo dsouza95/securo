@@ -2399,6 +2399,19 @@ export const notifications = {
   markAllRead: async (): Promise<void> => {
     await api.post('/notifications/read-all', undefined, readOnly)
   },
+  // Only mounted when info.features.web_push === true (ADR 0051).
+  push: {
+    config: async (): Promise<{ public_key: string }> => {
+      const { data } = await api.get('/notifications/push')
+      return data
+    },
+    subscribe: async (subscription: PushSubscriptionJSON): Promise<void> => {
+      await api.put('/notifications/push/subscription', subscription, readOnly)
+    },
+    unsubscribe: async (endpoint: string): Promise<void> => {
+      await api.delete('/notifications/push/subscription', { ...readOnly, data: { endpoint } })
+    },
+  },
 }
 
 // Global search (powers the command palette)
@@ -2433,7 +2446,7 @@ export const search = {
 
 // App-level feature flags (whether optional modules like agents are mounted)
 export interface AppInfo {
-  features: { agents: boolean; tesouro_direto?: boolean; performance_benchmarks?: boolean; plugins?: boolean; document_ai?: boolean }
+  features: { agents: boolean; tesouro_direto?: boolean; performance_benchmarks?: boolean; plugins?: boolean; document_ai?: boolean; web_push?: boolean }
 }
 
 export const info = {

@@ -4453,6 +4453,19 @@
       "batch": "{{actor}} adicionou despesas compartilhadas: {{number}}",
       "share": "Sua parte em {{group}}: {{amount}}",
       "paid": "{{actor}} registrou um pagamento"
+    },
+    "push": {
+      "title": "Notificações push neste dispositivo",
+      "hint": "Alertas de orçamento chegam mesmo com o Securo fechado. Escolha outros tipos na coluna Push abaixo.",
+      "unsupported": "Este navegador não recebe notificações push.",
+      "installFirst": "No iPhone e no iPad, adicione o Securo à Tela de Início e abra-o por lá para ativar as notificações push.",
+      "blocked": "As notificações estão bloqueadas para o Securo. Permita-as nos ajustes do navegador ou do dispositivo e volte aqui.",
+      "enableError": "Não foi possível ativar as notificações push neste dispositivo.",
+      "disableError": "Não foi possível desativar as notificações push neste dispositivo."
+    },
+    "channel": {
+      "in_app": "App",
+      "web_push": "Push"
     }
   },
   "accessLog": {

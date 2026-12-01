@@ -4,6 +4,7 @@
 - Date: 2026-11-24
 - Origin: failures nobody sees (#1061, #805), budget alerts (#630)
 - Extends: [0007](0007-background-work-on-celery.md)
+- Extended by [0051](0051-web-push-notifications.md): web push is the first channel outside the app, and a channel may carry some kinds by default for someone it reaches.
 
 ## Context
 

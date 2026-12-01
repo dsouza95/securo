@@ -4438,6 +4438,19 @@
       "batch": "{{actor}}が共有支出を追加しました：{{number}}件",
       "share": "{{group}}でのあなたの負担：{{amount}}",
       "paid": "{{actor}}が支払いを記録しました"
+    },
+    "push": {
+      "title": "このデバイスのプッシュ通知",
+      "hint": "Securo を閉じていても予算のアラートが届きます。ほかの種類は下の「Push」列で選べます。",
+      "unsupported": "このブラウザはプッシュ通知を受け取れません。",
+      "installFirst": "iPhone と iPad では、Securo をホーム画面に追加し、そこから開くとプッシュ通知をオンにできます。",
+      "blocked": "Securo の通知はブロックされています。ブラウザまたはデバイスの設定で許可してから戻ってください。",
+      "enableError": "このデバイスでプッシュ通知をオンにできませんでした。",
+      "disableError": "このデバイスでプッシュ通知をオフにできませんでした。"
+    },
+    "channel": {
+      "in_app": "アプリ",
+      "web_push": "Push"
     }
   },
   "accessLog": {

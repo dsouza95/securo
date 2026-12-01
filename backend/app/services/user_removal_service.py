@@ -36,6 +36,7 @@ PERSONAL_TABLES = (
     "agent_llm_usage",
     "notification_preferences",
     "notifications",
+    "push_subscriptions",
     "ui_layouts",
     "user_passkeys",
     "workspace_members",
