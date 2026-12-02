@@ -8,6 +8,7 @@ import { AuthContext, type LoginResult } from '@/contexts/auth-context'
 import { endProviderSession } from '@/lib/provider-logout'
 import { reconnectDelay } from '@/lib/reconnect-delay'
 import { forgetDevice } from '@/lib/web-push'
+import { CHECK_EVERY_MS, renewSessionIfDue } from '@/lib/session-renewal'
 
 /** Marks a session that came from the OIDC provider (issue #1623). */
 const OIDC_SESSION_KEY = 'oidc_session'
@@ -107,6 +108,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     setRetryCount((n) => n + 1)
   }, [])
+
+  // A session in use stays signed in (ADR 0052): renew the token past half its
+  // life, on start, when the app comes back into view and now and then while
+  // it stays open.
+  const signedIn = user !== null
+  useEffect(() => {
+    if (!signedIn) return
+    const renew = () => {
+      if (document.visibilityState === 'hidden') return
+      void renewSessionIfDue().then((renewed) => { if (renewed) setToken(renewed) })
+    }
+    renew()
+    document.addEventListener('visibilitychange', renew)
+    const timer = window.setInterval(renew, CHECK_EVERY_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', renew)
+      window.clearInterval(timer)
+    }
+  }, [signedIn])
 
   // Sync token across tabs via storage events
   useEffect(() => {

@@ -54,6 +54,7 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/passkeys/2fa/verify"): "unauthenticated step of login",
     ("POST", "/login"): "unauthenticated by definition",
     ("POST", "/logout"): "unauthenticated by definition",
+    ("POST", "/renew"): "the requester's own session, extended; sessions only (ADR 0052)",
     ("POST", "/register"): "unauthenticated by definition",
     ("POST", "/forgot-password"): "unauthenticated by definition",
     ("POST", "/reset-password"): "unauthenticated by definition",

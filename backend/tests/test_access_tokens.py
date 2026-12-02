@@ -128,6 +128,7 @@ async def test_token_cannot_reach_account_or_token_management(client: AsyncClien
         ("POST", "/api/access-tokens"),
         ("GET", "/api/users/me"),
         ("GET", "/api/admin/users"),
+        ("POST", "/api/auth/renew"),
     ):
         resp = await client.request(method, path, headers=_bearer(token), json={"name": "x", "scopes": ["accounts:read"]})
         assert resp.status_code in (401, 403), (method, path, resp.status_code)

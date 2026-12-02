@@ -6,11 +6,12 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_jwt_strategy, get_user_manager
+from app.core.auth import current_session_user, get_jwt_strategy, get_user_manager
 from app.core.auth_policy import require_local_auth_enabled
 from app.core.database import get_async_session
 from app.core.redis import get_redis
 from app.models.passkey import UserPasskey
+from app.models.user import User
 
 router = APIRouter()
 
@@ -60,3 +61,15 @@ async def login(
 @router.post("/logout")
 async def logout():
     return {"detail": "Logged out"}
+
+
+@router.post("/renew")
+async def renew(user: User = Depends(current_session_user)):
+    """A new session token for the one presented, so a session in use stays signed in (ADR 0052).
+
+    Only a valid session renews: an expired one, an access token or a
+    deactivated user answers 401. Not gated on local sign-in, as sessions from
+    OIDC and passkeys renew too.
+    """
+    token = await get_jwt_strategy().write_token(user)
+    return {"access_token": token, "token_type": "bearer"}

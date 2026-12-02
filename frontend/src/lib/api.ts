@@ -303,6 +303,11 @@ export const auth = {
     const { data } = await api.get('/users/me')
     return data
   },
+  /** A fresh token for the session in use (ADR 0052). */
+  renew: async (): Promise<{ access_token: string; token_type: string }> => {
+    const { data } = await api.post('/auth/renew', undefined, readOnly)
+    return data
+  },
   updateMe: async (updates: Partial<User>): Promise<User> => {
     const { data } = await api.patch('/users/me', updates)
     return data
