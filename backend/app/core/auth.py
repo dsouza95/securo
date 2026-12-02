@@ -1,4 +1,5 @@
 import logging
+import time
 import uuid
 from decimal import Decimal
 from typing import Optional, cast
@@ -349,8 +350,21 @@ async def get_user_manager(user_db: SQLAlchemyUserDatabase = Depends(get_user_db
 bearer_transport = BearerTransport(tokenUrl="/api/auth/login")
 
 
+class SessionJWTStrategy(JWTStrategy):
+    """fastapi-users' JWT, stamped with when it was issued (`iat`).
+
+    The browser renews a session past half its life (`/api/auth/renew`, ADR
+    0052); `iat` and `exp` tell it how far along one is without knowing
+    `ACCESS_TOKEN_EXPIRE_MINUTES`.
+    """
+
+    async def write_token(self, user: User) -> str:
+        data = {"sub": str(user.id), "aud": self.token_audience, "iat": int(time.time())}
+        return generate_jwt(data, self.encode_key, self.lifetime_seconds, algorithm=self.algorithm)
+
+
 def get_jwt_strategy() -> JWTStrategy:
-    return JWTStrategy(
+    return SessionJWTStrategy(
         secret=settings.secret_key.get_secret_value(),
         lifetime_seconds=settings.access_token_expire_minutes * 60,
     )
@@ -365,6 +379,8 @@ auth_backend = AuthenticationBackend(
 fastapi_users = FastAPIUsers[User, uuid.UUID](get_user_manager, [auth_backend])
 
 _session_user = fastapi_users.current_user(active=True, optional=True)
+#: A signed-in session only: never an access token.
+current_session_user = fastapi_users.current_user(active=True)
 current_superuser = fastapi_users.current_user(active=True, superuser=True)
 
 
