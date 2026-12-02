@@ -54,6 +54,7 @@ function httpError(status?: number): AxiosError {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   authContext.token = null
   api.setup.status.mockResolvedValue({ has_users: true })
   api.auth.oidcConfig.mockResolvedValue({
@@ -261,5 +262,56 @@ describe('LoginPage', () => {
     expect(
       screen.getByRole('button', { name: t('auth.login') }),
     ).toBeInTheDocument()
+  })
+
+  describe('on a device that signs in with a passkey', () => {
+    beforeEach(() => {
+      webauthn.isPasskeySupported.mockReturnValue(true)
+      api.auth.passkeyAuthenticationOptions.mockResolvedValue({ options: {}, challenge_id: 'c1' })
+      localStorage.setItem('securo.signInMethod', 'passkey')
+    })
+
+    it('asks for the passkey on open once the session ran out', async () => {
+      webauthn.startPasskeyAuthentication.mockResolvedValue({ id: 'credential' })
+      api.auth.verifyPasskeyAuthentication.mockResolvedValue({ access_token: 'fresh' })
+      renderWithProviders(<LoginPage />, { route: '/login' })
+
+      await waitFor(() => expect(authContext.loginWithToken).toHaveBeenCalledWith('fresh'))
+      expect(navigate).toHaveBeenCalledWith('/')
+      expect(webauthn.startConditionalPasskeyAuthentication).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when that ask is refused, and leads with the passkey button', async () => {
+      webauthn.startPasskeyAuthentication.mockRejectedValue(new DOMException('no gesture', 'NotAllowedError'))
+      await renderLogin()
+
+      await waitFor(() => expect(webauthn.startPasskeyAuthentication).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.getByRole('button', { name: t('auth.loginWithPasskey') })).toBeEnabled())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      const passkey = screen.getByRole('button', { name: t('auth.loginWithPasskey') })
+      const password = screen.getByRole('button', { name: t('auth.login') })
+      expect(passkey.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('does not ask straight after someone signed out', async () => {
+      localStorage.setItem('securo.signedOut', '1')
+      await renderLogin()
+      await screen.findByRole('button', { name: t('auth.loginWithPasskey') })
+
+      expect(webauthn.startPasskeyAuthentication).not.toHaveBeenCalled()
+    })
+  })
+
+  it('remembers a password sign-in, so the next visit leads with the password', async () => {
+    localStorage.setItem('securo.signInMethod', 'passkey')
+    localStorage.setItem('securo.signedOut', '1')
+    authContext.login.mockResolvedValue({ requires_2fa: false })
+    const { user } = await renderLogin()
+
+    await user.type(screen.getByLabelText(t('auth.email')), 'tassio@example.com')
+    await user.type(screen.getByLabelText(t('auth.password')), 'secret')
+    await user.click(screen.getByRole('button', { name: t('auth.login') }))
+
+    await waitFor(() => expect(localStorage.getItem('securo.signInMethod')).toBe('password'))
   })
 })

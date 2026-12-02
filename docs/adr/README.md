@@ -65,3 +65,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0050](0050-instance-settings-leave-a-record.md) | Instance settings an administrator changes leave a record, with no account as its target |
 | [0051](0051-web-push-notifications.md) | Push notifications reach a person's devices, from the server, behind one switch |
 | [0052](0052-sessions-renew-while-used.md) | A session in use renews itself; one left idle runs out |
+| [0053](0053-login-leads-with-a-passkey.md) | The login screen leads with a passkey on a device that uses one |

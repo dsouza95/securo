@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/contexts/auth-context'
@@ -21,6 +21,7 @@ import {
   startPasskeyAuthentication,
 } from '@/lib/webauthn'
 import type { PasskeyFailure } from '@/lib/webauthn'
+import { askForPasskeyOnOpen, passkeyFirst, rememberSignIn } from '@/lib/sign-in-method'
 
 const PASSKEY_LOGIN_FAILURE_KEYS: Record<PasskeyFailure, string> = {
   cancelled: 'auth.passkeyCancelled',
@@ -63,6 +64,11 @@ export default function LoginPage() {
   const [available2faMethods, setAvailable2faMethods] = useState<Array<'totp' | 'passkey'>>(['totp'])
   const [selected2faMethod, setSelected2faMethod] = useState<'totp' | 'passkey'>('totp')
   const conditionalPasskeyAbortRef = useRef<AbortController | null>(null)
+  // This device last signed in with a passkey: lead with it (ADR 0053).
+  const [preferPasskey] = useState(passkeyFirst)
+  // Asked once per visit to the page, before the quieter autofill offer.
+  const [passkeyOnOpen, setPasskeyOnOpen] = useState(askForPasskeyOnOpen)
+  const passkeyAskedOnOpen = useRef(false)
 
   const localAuthEnabled = resolveLocalAuthEnabled(oidcConfig, oidcConfigFailed)
   const oidcEnabled = oidcConfig?.enabled === true
@@ -113,6 +119,7 @@ export default function LoginPage() {
     if (
       token ||
       requires2fa ||
+      passkeyOnOpen ||
       authConfigLoading ||
       !localAuthEnabled ||
       !passkeySupported ||
@@ -144,6 +151,7 @@ export default function LoginPage() {
         const result = await authApi.verifyPasskeyAuthentication(options.challenge_id, credential)
         if (abortController.signal.aborted) return
 
+        rememberSignIn('passkey')
         loginWithToken(result.access_token)
         navigate('/')
       } catch {
@@ -167,6 +175,7 @@ export default function LoginPage() {
     localAuthEnabled,
     loginWithToken,
     navigate,
+    passkeyOnOpen,
     passkeySupported,
     requires2fa,
     token,
@@ -186,6 +195,7 @@ export default function LoginPage() {
         setAvailable2faMethods(methods)
         setSelected2faMethod(methods.includes('passkey') ? 'passkey' : methods[0])
       } else {
+        rememberSignIn('password')
         navigate('/')
       }
     } catch (err) {
@@ -207,7 +217,8 @@ export default function LoginPage() {
     window.location.href = '/api/auth/oidc/login'
   }
 
-  const handlePasskeyLogin = async () => {
+  /** `quiet`: asked on open, not from a tap, so a refusal is no error to show. */
+  const handlePasskeyLogin = useCallback(async ({ quiet = false } = {}) => {
     conditionalPasskeyAbortRef.current?.abort()
     setError('')
     setIsPasskeyLoading(true)
@@ -216,11 +227,14 @@ export default function LoginPage() {
       const options = await authApi.passkeyAuthenticationOptions(trimmedEmail || undefined)
       const credential = await startPasskeyAuthentication(options.options)
       const result = await authApi.verifyPasskeyAuthentication(options.challenge_id, credential)
+      rememberSignIn('passkey')
       loginWithToken(result.access_token)
       navigate('/')
     } catch (err) {
       const axiosErr = err as AxiosError
-      if (axiosErr?.response?.status === 429) {
+      if (quiet) {
+        // Cancelled, or the browser wants a tap first: the button is there.
+      } else if (axiosErr?.response?.status === 429) {
         setError(t('auth.tooManyAttempts'))
       } else {
         setError(t(PASSKEY_LOGIN_FAILURE_KEYS[passkeyFailure(err)]))
@@ -228,7 +242,20 @@ export default function LoginPage() {
     } finally {
       setIsPasskeyLoading(false)
     }
-  }
+  }, [email, loginWithToken, navigate, t])
+
+  // After a session ran out on a device that signs in with a passkey, ask for
+  // it straight away. Once: the button is there for the next try.
+  useEffect(() => {
+    if (!passkeyOnOpen || authConfigLoading || token) return
+    if (passkeyAskedOnOpen.current) return
+    passkeyAskedOnOpen.current = true
+    if (!showPasskeyLogin) {
+      setPasskeyOnOpen(false)
+      return
+    }
+    void handlePasskeyLogin({ quiet: true }).finally(() => setPasskeyOnOpen(false))
+  }, [passkeyOnOpen, authConfigLoading, token, showPasskeyLogin, handlePasskeyLogin])
 
   const handleVerify2fa = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -236,6 +263,7 @@ export default function LoginPage() {
     setIsLoading(true)
     try {
       await verify2fa(tempToken, totpCode)
+      rememberSignIn('password')
       navigate('/')
     } catch (err) {
       const axiosErr = err as AxiosError
@@ -269,6 +297,7 @@ export default function LoginPage() {
       const options = await authApi.passkeySecondFactorOptions(tempToken)
       const credential = await startPasskeyAuthentication(options.options)
       const result = await authApi.verifyPasskeySecondFactor(tempToken, options.challenge_id, credential)
+      rememberSignIn('password')
       loginWithToken(result.access_token)
       navigate('/')
     } catch (err) {
@@ -288,6 +317,19 @@ export default function LoginPage() {
       setIsPasskeyLoading(false)
     }
   }
+
+  const leadWithPasskey = preferPasskey && showPasskeyLogin
+  const passkeyButton = (
+    <Button
+      type="button"
+      variant={leadWithPasskey ? 'default' : 'outline'}
+      className="w-full"
+      onClick={() => void handlePasskeyLogin()}
+      disabled={isLoading || isPasskeyLoading}
+    >
+      {isPasskeyLoading ? t('common.loading') : t('auth.loginWithPasskey')}
+    </Button>
+  )
 
   if (requires2fa) {
     return (
@@ -470,8 +512,14 @@ export default function LoginPage() {
           )}
           {!authConfigLoading && !noAuthMethodConfigured && (
             <CardFooter className={`flex flex-col gap-4 px-8 pb-8 ${localAuthEnabled ? 'pt-2' : 'pt-6'}`}>
+              {leadWithPasskey && passkeyButton}
               {localAuthEnabled && (
-                <Button type="submit" className="w-full" disabled={isLoading || isPasskeyLoading}>
+                <Button
+                  type="submit"
+                  variant={leadWithPasskey ? 'outline' : 'default'}
+                  className="w-full"
+                  disabled={isLoading || isPasskeyLoading}
+                >
                   {isLoading ? t('common.loading') : t('auth.login')}
                 </Button>
               )}
@@ -482,17 +530,7 @@ export default function LoginPage() {
                   <div className="h-px flex-1 bg-border" />
                 </div>
               )}
-              {showPasskeyLogin && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={handlePasskeyLogin}
-                  disabled={isLoading || isPasskeyLoading}
-                >
-                  {isPasskeyLoading ? t('common.loading') : t('auth.loginWithPasskey')}
-                </Button>
-              )}
+              {showPasskeyLogin && !leadWithPasskey && passkeyButton}
               {oidcEnabled && (
                 <Button
                   type="button"
