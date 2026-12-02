@@ -4,6 +4,7 @@
 - Date: 2026-04-03
 - Origin: #52 (TOTP), #275 (OIDC), #330 (passkeys), #434 (OIDC-only mode), #1395 (access tokens), #839 (trusted proxies)
 - Extended by [0052](0052-sessions-renew-while-used.md): a session in use renews its token, so `ACCESS_TOKEN_EXPIRE_MINUTES` is how long an idle one lasts.
+- Extended by [0053](0053-login-leads-with-a-passkey.md): the login screen leads with a passkey on a device that last signed in with one.
 
 ## Context
 

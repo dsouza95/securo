@@ -9,6 +9,7 @@ import { endProviderSession } from '@/lib/provider-logout'
 import { reconnectDelay } from '@/lib/reconnect-delay'
 import { forgetDevice } from '@/lib/web-push'
 import { CHECK_EVERY_MS, renewSessionIfDue } from '@/lib/session-renewal'
+import { rememberSignOut } from '@/lib/sign-in-method'
 
 /** Marks a session that came from the OIDC provider (issue #1623). */
 const OIDC_SESSION_KEY = 'oidc_session'
@@ -205,6 +206,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const generationAtSignOut = signInGeneration.current
     // Whoever signs in next on this device doesn't get this person's alerts.
     void forgetDevice()
+    // The login screen won't ask for the passkey straight back.
+    rememberSignOut()
     localStorage.removeItem('token')
     localStorage.removeItem(OIDC_SESSION_KEY)
     setToken(null)

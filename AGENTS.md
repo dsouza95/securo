@@ -119,5 +119,5 @@ Paths are under `frontend/src/`.
   - Notifications `notifications.tsx` (`notification-item.tsx`, `notification-preferences.tsx`, texts `lib/notification-text.ts`); push on this device `lib/web-push.ts`, service worker handler `frontend/public/push-sw.js`.
   - Workspace settings `workspace-settings.tsx`; admin `pages/admin/settings.tsx` (`components/provider-settings*.tsx`).
   - Plugins `plugins.tsx`, `plugin-detail.tsx` (`components/plugin-*.tsx`); agents `agents-list.tsx`, `agent-detail.tsx`, `agent-connections.tsx` (`components/agents/`, streaming `lib/agents-stream.ts`).
-  - Auth `login.tsx`, `register.tsx`, `setup.tsx` (first run), `oidc-callback.tsx`.
+  - Auth `login.tsx` (leads with a passkey per `lib/sign-in-method.ts`, ADR 0053), `register.tsx`, `setup.tsx` (first run), `oidc-callback.tsx`.
 - **Onboarding tour**: `components/onboarding-tour.tsx`, targets marked with `data-tour="..."`.
