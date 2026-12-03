@@ -226,6 +226,32 @@ describe('InstallmentsWidget', () => {
     expect(await screen.findByText(t('widgets.installments.none'))).toBeInTheDocument()
     expect(api.dashboard.installments).toHaveBeenCalledWith('2026-03-01', ['c'])
   })
+
+  it("shows a month's value when its bar is hovered or tapped", async () => {
+    api.dashboard.installments.mockResolvedValue({
+      month: '2026-03', month_total: 0, month_count: 0, committed_total: 1234.5,
+      committed_by_month: [{ month: '2026-05', total: 1234.5 }], active_plans: 1, plans: [],
+    })
+    const { user } = renderWithProviders(<InstallmentsWidget scope={PAST} />)
+    const bars = await screen.findAllByRole('button', { name: /1[.,]?234[.,]50/ })
+    expect(bars).toHaveLength(1)
+
+    await user.hover(bars[0])
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/1[.,]?234[.,]50/)
+  })
+
+  it("shows a month's value on a tap, where there is no hover", async () => {
+    api.dashboard.installments.mockResolvedValue({
+      month: '2026-03', month_total: 0, month_count: 0, committed_total: 1234.5,
+      committed_by_month: [{ month: '2026-05', total: 1234.5 }], active_plans: 1, plans: [],
+    })
+    const { user } = renderWithProviders(<InstallmentsWidget scope={PAST} />)
+    const [bar] = await screen.findAllByRole('button', { name: /1[.,]?234[.,]50/ })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    await user.pointer({ keys: '[TouchA]', target: bar })
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/1[.,]?234[.,]50/)
+  })
 })
 
 describe('AssistantWidget', () => {

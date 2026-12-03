@@ -18,6 +18,7 @@ import { AccountIcon } from '@/components/account-icon'
 import { CategoryIcon } from '@/components/category-icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { ReportView } from '@/components/reports/ReportView'
 import { usePluginView } from '@/hooks/use-plugin-view'
@@ -467,6 +468,8 @@ export function InstallmentsWidget({ scope }: { scope: DashboardScope }) {
   const peak = Math.max(0, ...ahead.map((m) => byMonth.get(m) ?? 0))
   const lastMonth = data?.committed_by_month.at(-1)?.month
   const empty = !data || (data.month_count === 0 && data.committed_total === 0)
+  // The month whose value is showing: hovered, focused or tapped.
+  const [shownMonth, setShownMonth] = useState<string | null>(null)
 
   return (
     <WidgetCard title={t('widgets.installments.title')}>
@@ -494,17 +497,43 @@ export function InstallmentsWidget({ scope }: { scope: DashboardScope }) {
           {peak > 0 && (
             <div>
               <p className="mb-1.5 text-xs text-muted-foreground">{t('widgets.installments.upcoming')}</p>
-              <div className="flex h-16 items-end gap-1" role="list">
-                {ahead.map((m) => {
-                  const total = byMonth.get(m) ?? 0
-                  return (
-                    <div key={m} role="listitem" className="flex flex-1 flex-col items-center gap-1" title={`${monthName(m, true)}: ${money(total)}`}>
-                      <div className="w-full rounded-sm bg-primary/70" style={{ height: `${total > 0 ? Math.max(4, (total / peak) * 48) : 0}px` }} />
-                      <span className="text-[10px] leading-none text-muted-foreground">{monthName(m).slice(0, 3)}</span>
-                    </div>
-                  )
-                })}
-              </div>
+              <TooltipProvider delayDuration={0}>
+                <div className="flex h-16 items-end gap-1" role="list">
+                  {ahead.map((m) => {
+                    const total = byMonth.get(m) ?? 0
+                    const label = `${monthName(m, true)}: ${money(total)}`
+                    return (
+                      <div key={m} role="listitem" className="flex flex-1">
+                        {/* A button, so the month's value shows on hover, on focus and on a tap. */}
+                        <Tooltip open={shownMonth === m} onOpenChange={(open) => setShownMonth(open ? m : null)}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={label}
+                              onClick={(event) => {
+                                // Radix closes a tooltip on a click; a tap is how a phone asks for it.
+                                event.preventDefault()
+                                setShownMonth(m)
+                              }}
+                              className="group flex h-16 flex-1 flex-col items-center justify-end gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span
+                                className="block w-full rounded-sm bg-primary/70 group-hover:bg-primary group-focus-visible:bg-primary"
+                                style={{ height: `${total > 0 ? Math.max(4, (total / peak) * 48) : 0}px` }}
+                              />
+                              <span className="text-[10px] leading-none text-muted-foreground">{monthName(m).slice(0, 3)}</span>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">
+                            <span className="font-medium">{monthName(m, true)}</span>
+                            <span className="ms-2 tabular-nums">{money(total)}</span>
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                    )
+                  })}
+                </div>
+              </TooltipProvider>
             </div>
           )}
           {data.plans.length > 0 && (
