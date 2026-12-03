@@ -910,7 +910,13 @@
     "ratesRefreshed": "Taux de change mis à jour",
     "ratesError": "Échec de la mise à jour des taux de change",
     "cashBalance": "Liquidités",
-    "investmentAccounts": "Comptes d'investissement"
+    "investmentAccounts": "Comptes d'investissement",
+    "installmentsFilter": {
+      "label": "Filtre des paiements échelonnés",
+      "all": "Toutes les dépenses",
+      "without": "Sans paiements échelonnés",
+      "only": "Paiements échelonnés seulement"
+    }
   },
   "transactions": {
     "title": "Transactions",

@@ -72,6 +72,8 @@ from app.services.fx_rate_service import (
 )
 from app.services.viewer_currency import viewer_currency
 from app.services._query_filters import (
+    InstallmentScope,
+    installment_scope_filter,
     CATEGORY_LINE,
     any_line_in,
     counts_as_pnl,
@@ -357,6 +359,7 @@ async def get_transactions(
     include_running_balance: bool = False,
     primary_currency: Optional[str] = None,
     workspace_only: bool = False,
+    installments: InstallmentScope = "all",
 ) -> tuple[list[Transaction], int, Optional[dict]]:
     """List transactions for a workspace.
 
@@ -537,6 +540,9 @@ async def get_transactions(
         base_query = base_query.where(is_not_ignored())
     if flagged_only or flag_due is not None:
         base_query = base_query.where(_flagged_in_workspace(workspace_id, flag_due))
+    if installments != "all":
+        # The dashboard's installments filter (ADR 0054).
+        base_query = base_query.where(*installment_scope_filter(installments))
     if unpaid_only:
         base_query = base_query.where(Transaction.is_paid.is_(False))
     if unread_only:
@@ -1072,7 +1078,7 @@ async def get_transactions(
                     txn_type, tags, status, currency, account_types, transaction_ids,
                     min_amount is not None, max_amount is not None,
                     exclude_transfers, user_pnl_only, exclude_ignored, flagged_only, flag_due is not None,
-                    unpaid_only, unread_only, group_id,
+                    unpaid_only, unread_only, group_id, installments != "all",
                     # `bill_id` and `unbilled_only` pick a card's statement
                     # window, not a smaller ledger: the walk still covers
                     # every row that moves the balance (#920).

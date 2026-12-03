@@ -920,7 +920,13 @@
     "fxRateUsed": "שער חליפין: {{rate}}",
     "refreshRates": "רענון שערי חליפין",
     "ratesRefreshed": "שערי החליפין עודכנו",
-    "ratesError": "עדכון שערי החליפין נכשל"
+    "ratesError": "עדכון שערי החליפין נכשל",
+    "installmentsFilter": {
+      "label": "סינון תשלומים",
+      "all": "כל ההוצאות",
+      "without": "ללא תשלומים",
+      "only": "תשלומים בלבד"
+    }
   },
   "transactions": {
     "title": "תנועות",

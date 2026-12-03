@@ -909,7 +909,13 @@
     "fxRateUsed": "Taxa de câmbio: {{rate}}",
     "refreshRates": "Atualizar taxas de câmbio",
     "ratesRefreshed": "Taxas de câmbio atualizadas",
-    "ratesError": "Erro ao atualizar taxas de câmbio"
+    "ratesError": "Erro ao atualizar taxas de câmbio",
+    "installmentsFilter": {
+      "label": "Filtro de parcelas",
+      "all": "Todos os gastos",
+      "without": "Sem parcelas",
+      "only": "Só parcelas"
+    }
   },
   "transactions": {
     "title": "Transações",

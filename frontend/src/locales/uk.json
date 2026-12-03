@@ -917,7 +917,13 @@
     "ratesRefreshed": "Курси валют оновлено",
     "ratesError": "Не вдалося оновити курси валют",
     "cashBalance": "Готівка",
-    "investmentAccounts": "Інвестиційні рахунки"
+    "investmentAccounts": "Інвестиційні рахунки",
+    "installmentsFilter": {
+      "label": "Фільтр розстрочок",
+      "all": "Усі витрати",
+      "without": "Без розстрочок",
+      "only": "Лише розстрочки"
+    }
   },
   "transactions": {
     "title": "Транзакції",

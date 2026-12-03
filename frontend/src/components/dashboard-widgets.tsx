@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import type { InstallmentScope } from '@/lib/installment-scope'
 import { ReportView } from '@/components/reports/ReportView'
 import { usePluginView } from '@/hooks/use-plugin-view'
 import { extractApiError } from '@/lib/api-errors'
@@ -42,6 +43,8 @@ export interface DashboardScope {
   noAccounts: boolean
   /** The currency amounts are converted to. */
   currency: string
+  /** The installments filter (ADR 0054); every row when absent. */
+  installments?: InstallmentScope
 }
 
 function WidgetCard({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -86,8 +89,8 @@ function useSummary(scope: DashboardScope, month = scope.month) {
   const accountIds = scope.activeAccountIds ?? undefined
   const walletIds = scope.activeWalletIds ?? undefined
   return useQuery<DashboardSummary>({
-    queryKey: ['dashboard', 'summary', month, scope.activeAccountIds, scope.activeWalletIds],
-    queryFn: () => dashboard.summary(`${month}-01`, undefined, accountIds, walletIds),
+    queryKey: ['dashboard', 'summary', month, scope.activeAccountIds, scope.activeWalletIds, scope.installments ?? 'all'],
+    queryFn: () => dashboard.summary(`${month}-01`, undefined, accountIds, walletIds, scope.installments),
   })
 }
 
@@ -174,8 +177,8 @@ export function SpendingDistributionWidget({ scope }: { scope: DashboardScope })
   const { mask } = usePrivacyMode()
   const accountIds = scope.activeAccountIds ?? undefined
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['dashboard', 'spending', scope.month, scope.activeAccountIds],
-    queryFn: () => dashboard.spendingByCategory(`${scope.month}-01`, accountIds),
+    queryKey: ['dashboard', 'spending', scope.month, scope.activeAccountIds, scope.installments ?? 'all'],
+    queryFn: () => dashboard.spendingByCategory(`${scope.month}-01`, accountIds, scope.installments),
     enabled: !scope.noAccounts,
   })
   // The all-in amount, settled plus pending and recurring projections, as the

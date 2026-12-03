@@ -919,7 +919,13 @@
     "ratesRefreshed": "Zaktualizowano kursy FX",
     "ratesError": "Nie udało się zaktualizować kursów FX",
     "cashBalance": "Gotówka",
-    "investmentAccounts": "Konta inwestycyjne"
+    "investmentAccounts": "Konta inwestycyjne",
+    "installmentsFilter": {
+      "label": "Filtr rat",
+      "all": "Wszystkie wydatki",
+      "without": "Bez rat",
+      "only": "Tylko raty"
+    }
   },
   "transactions": {
     "title": "Transakcje",

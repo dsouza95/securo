@@ -910,7 +910,13 @@
     "ratesRefreshed": "Tipos FX actualizados",
     "ratesError": "No se pudo actualizar los tipos FX",
     "cashBalance": "Efectivo",
-    "investmentAccounts": "Cuentas de inversión"
+    "investmentAccounts": "Cuentas de inversión",
+    "installmentsFilter": {
+      "label": "Filtro de cuotas",
+      "all": "Todos los gastos",
+      "without": "Sin cuotas",
+      "only": "Solo cuotas"
+    }
   },
   "transactions": {
     "title": "Transacciones",

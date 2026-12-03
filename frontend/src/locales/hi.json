@@ -907,7 +907,13 @@
     "ratesRefreshed": "FX दरें अपडेट हुईं",
     "ratesError": "FX दरें अपडेट करने में विफल",
     "cashBalance": "नकद",
-    "investmentAccounts": "निवेश खाते"
+    "investmentAccounts": "निवेश खाते",
+    "installmentsFilter": {
+      "label": "किस्तों का फ़िल्टर",
+      "all": "सभी खर्च",
+      "without": "किस्तों के बिना",
+      "only": "केवल किस्तें"
+    }
   },
   "transactions": {
     "title": "लेन-देन",

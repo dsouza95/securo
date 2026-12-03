@@ -907,7 +907,13 @@
     "fxRateUsed": "Árfolyam: {{rate}}",
     "refreshRates": "Árfolyamok frissítése",
     "ratesRefreshed": "Árfolyamok frissítve",
-    "ratesError": "Nem sikerült frissíteni az árfolyamokat"
+    "ratesError": "Nem sikerült frissíteni az árfolyamokat",
+    "installmentsFilter": {
+      "label": "Részletek szűrője",
+      "all": "Minden kiadás",
+      "without": "Részletek nélkül",
+      "only": "Csak részletek"
+    }
   },
   "transactions": {
     "title": "Tranzakciók",

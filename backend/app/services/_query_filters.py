@@ -7,9 +7,9 @@ signal) only need to be made here.
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Iterable, Optional
+from typing import TYPE_CHECKING, Iterable, Literal, Optional
 
-from sqlalchemy import and_, case, exists, func, literal_column, or_, select
+from sqlalchemy import and_, case, exists, func, literal_column, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -22,6 +22,38 @@ from app.models.transaction_category_line import TransactionCategoryLine
 
 if TYPE_CHECKING:
     from app.services.viewer_currency import ViewerCurrency
+
+
+#: Which rows a dashboard total reads by installments (ADR 0054): every row,
+#: the ones that are not an installment of a purchase, or only those that are.
+InstallmentScope = Literal["all", "without", "only"]
+
+
+def is_installment():
+    """SQL: the row is one installment of a purchase split in several.
+
+    The same test the installments widget uses
+    (`installment_summary_service`): synced installments carry their number
+    and count, manual series set both too.
+    """
+    return and_(Transaction.total_installments > 1, Transaction.installment_number.is_not(None))
+
+
+def in_installment_scope(tx: Transaction, scope: InstallmentScope) -> bool:
+    """`installment_scope_filter` for a row already loaded."""
+    if scope == "all":
+        return True
+    installment = (tx.total_installments or 0) > 1 and tx.installment_number is not None
+    return installment if scope == "only" else not installment
+
+
+def installment_scope_filter(scope: InstallmentScope) -> list:
+    """WHERE clauses for `scope`; none for "all"."""
+    if scope == "only":
+        return [is_installment()]
+    if scope == "without":
+        return [not_(func.coalesce(is_installment(), False))]
+    return []
 
 
 def is_confirmed():

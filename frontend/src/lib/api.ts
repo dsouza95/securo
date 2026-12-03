@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { installmentsParam, type InstallmentScope } from '@/lib/installment-scope'
 import type { LayoutItem } from '@/lib/library'
 import { normalizeBudgetComparisonRows } from '@/lib/budget-settings-utils'
 import type { AxiosResponse } from 'axios'
@@ -710,6 +711,8 @@ export const mortgagePayments = {
 // Transactions
 export const transactions = {
   list: async (params?: {
+    /** The dashboard's installments filter (ADR 0054). */
+    installments?: InstallmentScope
     account_id?: string
     account_ids?: string[]
     linked_card_ids?: string[]
@@ -756,6 +759,8 @@ export const transactions = {
     account_id?: string
     account_ids?: string[]
     date_basis?: 'reporting' | 'bank'
+    /** The dashboard's installments filter (ADR 0054). */
+    installments?: InstallmentScope
   }): Promise<TransactionCalendarResponse> => {
     const { data } = await api.get('/transactions/calendar', {
       params,
@@ -1622,11 +1627,11 @@ const acctIdsParam = (accountIds?: string[]) =>
     : {}
 
 export const dashboard = {
-  summary: async (month?: string, balanceDate?: string, accountIds?: string[], assetGroupIds?: string[]): Promise<DashboardSummary> => {
+  summary: async (month?: string, balanceDate?: string, accountIds?: string[], assetGroupIds?: string[], installments?: InstallmentScope): Promise<DashboardSummary> => {
     const hasFilter = (accountIds && accountIds.length > 0) || (assetGroupIds && assetGroupIds.length > 0)
     const { data } = await api.get('/dashboard/summary', {
       params: {
-        month, balance_date: balanceDate,
+        month, balance_date: balanceDate, ...installmentsParam(installments),
         ...(accountIds && accountIds.length > 0 ? { account_ids: accountIds } : {}),
         ...(assetGroupIds && assetGroupIds.length > 0 ? { asset_group_ids: assetGroupIds } : {}),
       },
@@ -1634,9 +1639,9 @@ export const dashboard = {
     })
     return data
   },
-  spendingByCategory: async (month?: string, accountIds?: string[]): Promise<SpendingByCategory[]> => {
+  spendingByCategory: async (month?: string, accountIds?: string[], installments?: InstallmentScope): Promise<SpendingByCategory[]> => {
     const extra = acctIdsParam(accountIds)
-    const { data } = await api.get('/dashboard/spending-by-category', { params: { month, ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
+    const { data } = await api.get('/dashboard/spending-by-category', { params: { month, ...installmentsParam(installments), ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
     return data
   },
   installments: async (month?: string, accountIds?: string[]): Promise<InstallmentsSummary> => {
@@ -1644,9 +1649,9 @@ export const dashboard = {
     const { data } = await api.get('/dashboard/installments', { params: { month, ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
     return data
   },
-  monthlyTrend: async (months = 6, accountIds?: string[]): Promise<MonthlyTrend[]> => {
+  monthlyTrend: async (months = 6, accountIds?: string[], installments?: InstallmentScope): Promise<MonthlyTrend[]> => {
     const extra = acctIdsParam(accountIds)
-    const { data } = await api.get('/dashboard/monthly-trend', { params: { months, ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
+    const { data } = await api.get('/dashboard/monthly-trend', { params: { months, ...installmentsParam(installments), ...(extra.params ?? {}) }, ...(extra.paramsSerializer ? { paramsSerializer: extra.paramsSerializer } : {}) })
     return data
   },
   projectedTransactions: async (params?: { month?: string; account_id?: string; from?: string; to?: string }): Promise<ProjectedTransaction[]> => {

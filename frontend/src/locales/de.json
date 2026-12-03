@@ -907,7 +907,13 @@
     "ratesRefreshed": "Wechselkurse aktualisiert",
     "ratesError": "Fehler beim Aktualisieren der Wechselkurse",
     "cashBalance": "Liquide Mittel",
-    "investmentAccounts": "Anlagekonten"
+    "investmentAccounts": "Anlagekonten",
+    "installmentsFilter": {
+      "label": "Ratenfilter",
+      "all": "Alle Ausgaben",
+      "without": "Ohne Raten",
+      "only": "Nur Raten"
+    }
   },
   "transactions": {
     "title": "Transaktionen",

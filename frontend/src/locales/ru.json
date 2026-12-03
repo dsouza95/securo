@@ -917,7 +917,13 @@
     "ratesRefreshed": "Курсы валют обновлены",
     "ratesError": "Не удалось обновить курсы валют",
     "cashBalance": "Наличные",
-    "investmentAccounts": "Инвестиционные счета"
+    "investmentAccounts": "Инвестиционные счета",
+    "installmentsFilter": {
+      "label": "Фильтр рассрочек",
+      "all": "Все расходы",
+      "without": "Без рассрочек",
+      "only": "Только рассрочки"
+    }
   },
   "transactions": {
     "title": "Транзакции",
