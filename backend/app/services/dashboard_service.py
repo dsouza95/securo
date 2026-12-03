@@ -18,6 +18,8 @@ from app.models.category import Category
 from app.models.recurring_transaction import RecurringTransaction
 from app.schemas.dashboard import DashboardSummary, SpendingByCategory, MonthlyTrend, ProjectedCategoryLine, ProjectedTransaction, DailyBalance, DailyBaseline, BalanceHistory
 from app.services._query_filters import (
+    InstallmentScope,
+    installment_scope_filter,
     counts_as_user_pnl,
     line_amount,
     line_amount_primary,
@@ -259,6 +261,7 @@ async def _get_forecast_transactions(
     account_ids: Optional[list[uuid.UUID]] = None,
     range_date_col=None,
     future_date_col=None,
+    installments: InstallmentScope = "all",
 ) -> list[Transaction]:
     """Return real rows that belong to the forecast, not the current balance.
 
@@ -269,7 +272,8 @@ async def _get_forecast_transactions(
 
     ``range_date_col`` controls period attribution. ``future_date_col`` may
     keep actual-versus-forecast classification on the movement date when those
-    timelines differ.
+    timelines differ. ``installments`` narrows the rows like the dashboard's
+    installments filter (ADR 0054).
     """
     if account_ids is not None and len(account_ids) == 0:
         return []
@@ -300,6 +304,7 @@ async def _get_forecast_transactions(
     )
     if account_ids:
         stmt = stmt.where(Transaction.account_id.in_(account_ids))
+    stmt = stmt.where(*installment_scope_filter(installments))
     result = await session.execute(stmt)
     return list(result.scalars().all())
 
@@ -343,6 +348,7 @@ async def get_summary(
     balance_date: Optional[date] = None,
     account_ids: Optional[list[uuid.UUID]] = None,
     asset_group_ids: Optional[list[uuid.UUID]] = None,
+    installments: InstallmentScope = "all",
 ) -> DashboardSummary:
     if not month:
         month = app_today().replace(day=1)
@@ -359,6 +365,11 @@ async def get_summary(
         account_ids = []
     filtered = account_ids is not None
     acct_filter = [Transaction.account_id.in_(account_ids)] if filtered else []
+    # The installments filter (ADR 0054) narrows income and expenses, never
+    # balances. Like a collection, it shows the rows' raw amounts: the split
+    # adjustments below read every row of the month, so they stay off.
+    inst_filter = installment_scope_filter(installments)
+    split_view = not filtered and installments == "all"
 
     # Reporting mode is a global app setting (admin-controlled). When "accrual",
     # aggregation queries bucket credit card transactions by the bill's due
@@ -479,13 +490,14 @@ async def get_summary(
             Transaction.status == "posted",
             counts_as_user_pnl(line_category_id()),
             *acct_filter,
+            *inst_filter,
         )
     )
     monthly_row = monthly_result.one()
     monthly_income = float(monthly_row[0] or 0)
     monthly_expenses = float(monthly_row[1] or 0)
 
-    if not filtered:
+    if split_view:
         # Subtract non-owner shares of the user's own split txs — they paid
         # for the others, so those amounts aren't their actual cost.
         own_offset_inc, own_offset_exp = await owner_split_offset_pnl(
@@ -517,18 +529,20 @@ async def get_summary(
     projected_monthly_income = real_monthly_income
     projected_monthly_expenses = real_monthly_expenses
 
-    # Add virtual recurring projections
-    projections = await _get_recurring_projections(
+    # Add virtual recurring projections. A recurring rule is never an
+    # installment, so "only installments" leaves them out.
+    projections = [] if installments == "only" else await _get_recurring_projections(
         session, workspace_id, month_start, month_end, account_ids,
         accounting_mode=accounting_mode,
     )
     forecast_transactions = await _get_forecast_transactions(
         session, workspace_id, month_start, month_end, account_ids,
         range_date_col=report_date,
+        installments=installments,
     )
     # Same share-only rule as the posted totals above, and gated the same way.
     forecast_fractions = (
-        {} if filtered
+        {} if not split_view
         else await forecast_owner_share_fractions(session, user_id, forecast_transactions)
     )
     for proj in projections:
@@ -684,6 +698,7 @@ async def get_summary(
             counts_as_user_pnl(line_category_id()),
             Transaction.amount_primary.isnot(None),
             *acct_filter,
+            *inst_filter,
         )
     )
     primary_row = primary_result.one()
@@ -691,7 +706,7 @@ async def get_summary(
         monthly_income_primary = float(primary_row[0] or 0)
         monthly_expenses_primary = abs(float(primary_row[1] or 0))
 
-    if not filtered:
+    if split_view:
         # Apply share-only offset in primary currency (FX-converted).
         own_offset_inc_pri, own_offset_exp_pri = await owner_split_offset_pnl(
             session,
@@ -713,7 +728,7 @@ async def get_summary(
     # already in the sum above, whole, so they stay out here (#269).
     # Gated under a collection filter — those parent transactions live in
     # other users'/workspaces' accounts, outside the filtered account set.
-    if not filtered:
+    if split_view:
         shared_inc_pri, shared_exp_pri = await viewer_shared_pnl(
             session, user_id, month_start, month_end,
             use_effective_date=accounting_mode == "accrual",
@@ -877,6 +892,7 @@ async def get_spending_by_category(
     user_id: uuid.UUID,
     month: Optional[date] = None,
     account_ids: Optional[list[uuid.UUID]] = None,
+    installments: InstallmentScope = "all",
 ) -> list[SpendingByCategory]:
     if not month:
         month = app_today().replace(day=1)
@@ -885,6 +901,9 @@ async def get_spending_by_category(
     today = app_today()
     filtered = account_ids is not None
     acct_filter = [Transaction.account_id.in_(account_ids)] if filtered else []
+    # Installments filter (ADR 0054): raw amounts, as under a collection.
+    inst_filter = installment_scope_filter(installments)
+    split_view = not filtered and installments == "all"
 
     user = await session.get(User, user_id)
     accounting_mode = await get_credit_card_accounting_mode(session)
@@ -916,6 +935,7 @@ async def get_spending_by_category(
             Transaction.status == "posted",
             counts_as_user_pnl(line_category_id()),
             *acct_filter,
+            *inst_filter,
         )
         .group_by(Category.id, Category.name, Category.icon, Category.color)
         .order_by(func.sum(line_primary_or_amount(viewer)).desc())
@@ -935,7 +955,7 @@ async def get_spending_by_category(
 
     # Subtract non-owner shares per category — owner-side splits should
     # contribute only the owner's share, not the full amount.
-    owner_offset = {} if filtered else await owner_split_offset_by_category(
+    owner_offset = {} if not split_view else await owner_split_offset_by_category(
         session,
         user_id,
         month_start,
@@ -954,7 +974,7 @@ async def get_spending_by_category(
     # Add shared shares — the viewer's portion of group-split debits
     # they participate in but don't own. The category comes from the
     # parent transaction.
-    shared_by_cat = {} if filtered else await viewer_shared_spending_by_category(
+    shared_by_cat = {} if not split_view else await viewer_shared_spending_by_category(
         session, user_id, month_start, month_end,
         use_effective_date=accounting_mode == "accrual",
         primary_currency=primary_currency,
@@ -994,7 +1014,7 @@ async def get_spending_by_category(
                 }
 
     # Add virtual recurring projections (debit only), converted to primary currency
-    projections = await _get_recurring_projections(
+    projections = [] if installments == "only" else await _get_recurring_projections(
         session, workspace_id, month_start, month_end, account_ids,
         accounting_mode=accounting_mode,
     )
@@ -1039,9 +1059,10 @@ async def get_spending_by_category(
     forecast_transactions = await _get_forecast_transactions(
         session, workspace_id, month_start, month_end, account_ids,
         range_date_col=report_date,
+        installments=installments,
     )
     forecast_fractions = (
-        {} if filtered
+        {} if not split_view
         else await forecast_owner_share_fractions(session, user_id, forecast_transactions)
     )
     for tx in forecast_transactions:
@@ -1112,9 +1133,13 @@ async def get_monthly_trend(
     user_id: uuid.UUID,
     months: int = 6,
     account_ids: Optional[list[uuid.UUID]] = None,
+    installments: InstallmentScope = "all",
 ) -> list[MonthlyTrend]:
     filtered = account_ids is not None
     acct_filter = [Transaction.account_id.in_(account_ids)] if filtered else []
+    # Installments filter (ADR 0054): raw amounts, as under a collection.
+    inst_filter = installment_scope_filter(installments)
+    split_view = not filtered and installments == "all"
     today = app_today()
     accounting_mode = await get_credit_card_accounting_mode(session)
     report_date = reporting_date_col(accounting_mode)
@@ -1138,6 +1163,7 @@ async def get_monthly_trend(
             Transaction.status == "posted",
             counts_as_user_pnl(line_category_id()),
             *acct_filter,
+            *inst_filter,
         )
         .group_by(month_label)
         .order_by(month_label.desc())
@@ -1162,9 +1188,10 @@ async def get_monthly_trend(
     forecast_transactions = await _get_forecast_transactions(
         session, workspace_id, forecast_start, forecast_end, account_ids,
         range_date_col=report_date,
+        installments=installments,
     )
     forecast_fractions = (
-        {} if filtered
+        {} if not split_view
         else await forecast_owner_share_fractions(session, user_id, forecast_transactions)
     )
     for tx in forecast_transactions:
@@ -1208,7 +1235,7 @@ async def get_monthly_trend(
             if int(mnum) < 12
             else date(int(year) + 1, 1, 1)
         )
-        if filtered:
+        if not split_view:
             own_inc, own_exp, shared_inc, shared_exp = 0.0, 0.0, 0.0, 0.0
         else:
             own_inc, own_exp = await owner_split_offset_pnl(

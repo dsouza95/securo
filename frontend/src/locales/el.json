@@ -907,7 +907,13 @@
     "ratesRefreshed": "Οι ισοτιμίες FX ενημερώθηκαν",
     "ratesError": "Αποτυχία ενημέρωσης ισοτιμιών FX",
     "cashBalance": "Μετρητά",
-    "investmentAccounts": "Επενδυτικοί λογαριασμοί"
+    "investmentAccounts": "Επενδυτικοί λογαριασμοί",
+    "installmentsFilter": {
+      "label": "Φίλτρο δόσεων",
+      "all": "Όλα τα έξοδα",
+      "without": "Χωρίς δόσεις",
+      "only": "Μόνο δόσεις"
+    }
   },
   "accounts": {
     "title": "Λογαριασμοί",

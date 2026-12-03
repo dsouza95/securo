@@ -66,3 +66,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0051](0051-web-push-notifications.md) | Push notifications reach a person's devices, from the server, behind one switch |
 | [0052](0052-sessions-renew-while-used.md) | A session in use renews itself; one left idle runs out |
 | [0053](0053-login-leads-with-a-passkey.md) | The login screen leads with a passkey on a device that uses one |
+| [0054](0054-dashboard-installments-filter.md) | The dashboard can count spending with or without installments |

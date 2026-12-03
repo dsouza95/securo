@@ -921,7 +921,13 @@
     "ratesRefreshed": "Kurzy aktualizované",
     "ratesError": "Kurzy sa nepodarilo aktualizovať",
     "cashBalance": "Hotovosť",
-    "investmentAccounts": "Investičné účty"
+    "investmentAccounts": "Investičné účty",
+    "installmentsFilter": {
+      "label": "Filter splátok",
+      "all": "Všetky výdavky",
+      "without": "Bez splátok",
+      "only": "Len splátky"
+    }
   },
   "transactions": {
     "title": "Transakcie",

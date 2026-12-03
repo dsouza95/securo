@@ -907,7 +907,13 @@
     "ratesRefreshed": "為替レートを更新しました",
     "ratesError": "為替レートの更新に失敗しました",
     "cashBalance": "現金",
-    "investmentAccounts": "投資口座"
+    "investmentAccounts": "投資口座",
+    "installmentsFilter": {
+      "label": "分割払いフィルター",
+      "all": "すべての支出",
+      "without": "分割払いを除く",
+      "only": "分割払いのみ"
+    }
   },
   "transactions": {
     "title": "取引",

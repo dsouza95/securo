@@ -907,7 +907,13 @@
     "ratesRefreshed": "FX-tarieven bijgewerkt",
     "ratesError": "Kan de valutakoersen niet updaten",
     "cashBalance": "Contant",
-    "investmentAccounts": "Beleggingsrekeningen"
+    "investmentAccounts": "Beleggingsrekeningen",
+    "installmentsFilter": {
+      "label": "Filter termijnen",
+      "all": "Alle uitgaven",
+      "without": "Zonder termijnen",
+      "only": "Alleen termijnen"
+    }
   },
   "transactions": {
     "title": "Transacties",

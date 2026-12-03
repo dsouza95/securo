@@ -18,6 +18,7 @@ import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { CategorySelect } from '@/components/category-select'
 import type { Category, CategoryGroup, Transaction } from '@/types'
 import { formatCurrency } from '@/lib/format'
+import { installmentsParam, type InstallmentScope } from '@/lib/installment-scope'
 
 export type DrillDownFilter = {
   title: string
@@ -42,6 +43,9 @@ export type DrillDownFilter = {
   // Leave out the recurring projections, for views that only count what
   // already happened.
   realizedOnly?: boolean
+  // The dashboard's installments filter (ADR 0054). "only" also leaves out
+  // the recurring projections, which are never installments.
+  installments?: InstallmentScope
   // Count only the viewer's share of a split expense, as budgets and the
   // statement do, instead of the full amount that hit the account.
   ownShare?: boolean
@@ -140,6 +144,7 @@ export function TransactionDrillDown({
         status: filter?.realizedOnly ? 'posted' : undefined,
         limit: 200,
         user_pnl_only: true,
+        ...installmentsParam(filter?.installments),
       }
       const first = await transactionsApi.list({ ...params, page: 1 })
       const items = [...first.items]
@@ -160,7 +165,7 @@ export function TransactionDrillDown({
   const { data: projectedTxs, isLoading: projectionsLoading, isError: projectionsError, refetch: refetchProjections } = useQuery({
     queryKey: ['dashboard', 'projected-transactions', monthParam],
     queryFn: () => dashboard.projectedTransactions({ month: monthParam }),
-    enabled: !!filter && !!monthParam && !noAccounts && !filter.realizedOnly,
+    enabled: !!filter && !!monthParam && !noAccounts && !filter.realizedOnly && filter.installments !== 'only',
   })
 
   const { data: accountingModeData } = useQuery({
@@ -239,7 +244,7 @@ export function TransactionDrillDown({
     }
 
     // A disabled query can still hand back what the dashboard cached.
-    for (const pt of filter?.realizedOnly ? [] : projectedTxs ?? []) {
+    for (const pt of filter?.realizedOnly || filter?.installments === 'only' ? [] : projectedTxs ?? []) {
       // Filter projected txs by drill-down criteria
       if (filter?.account_id && pt.account_id !== filter.account_id) continue
       if (filter?.account_ids && (!pt.account_id || !filter.account_ids.includes(pt.account_id))) continue

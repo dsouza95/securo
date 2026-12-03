@@ -22,6 +22,7 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { MonthPicker } from '@/components/ui/monthpicker'
+import { INSTALLMENT_SCOPES, installmentsParam, parseInstallmentScope, type InstallmentScope } from '@/lib/installment-scope'
 import {
   Table,
   TableBody,
@@ -184,6 +185,8 @@ export default function DashboardPage() {
   ))
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<string>(() => searchParams.get('day') ?? '')
   const [calendarDateBasis, setCalendarDateBasis] = useState(readCalendarDateBasis)
+  // Installments filter (ADR 0054), kept in the URL like the month and view.
+  const [installmentScope, setInstallmentScope] = useState<InstallmentScope>(() => parseInstallmentScope(searchParams.get('installments')))
 
   const prevSearchRef = useRef<string | null>(null)
   const searchParamsRef = useRef(searchParams)
@@ -204,6 +207,7 @@ export default function DashboardPage() {
     }
     setTxViewMode(searchParams.get('view') === 'calendar' ? 'calendar' : 'list')
     setCalendarSelectedDate(searchParams.get('day') ?? '')
+    setInstallmentScope(parseInstallmentScope(searchParams.get('installments')))
   }, [searchParams])
 
   // Sync selectedMonth and the transactions view back to URL
@@ -226,8 +230,11 @@ export default function DashboardPage() {
       params.delete('day')
     }
 
+    if (installmentScope === 'all') params.delete('installments')
+    else params.set('installments', installmentScope)
+
     setSearchParams(params, { replace: true })
-  }, [selectedMonth, txViewMode, calendarSelectedDate, setSearchParams])
+  }, [selectedMonth, txViewMode, calendarSelectedDate, installmentScope, setSearchParams])
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
   // Snapshot of the drill-down rows for "Save & next", so rows a save removes don't shift "next".
   const [editQueue, setEditQueue] = useState<Transaction[]>([])
@@ -328,14 +335,14 @@ export default function DashboardPage() {
   }
 
   const { data: summary, isLoading: summaryLoading, isFetching: summaryFetching } = useQuery({
-    queryKey: ['dashboard', 'summary', selectedMonth, activeAccountIds, activeWalletIds],
-    queryFn: () => dashboard.summary(monthParam, undefined, acctIds, walletIds),
+    queryKey: ['dashboard', 'summary', selectedMonth, activeAccountIds, activeWalletIds, installmentScope],
+    queryFn: () => dashboard.summary(monthParam, undefined, acctIds, walletIds, installmentScope),
     enabled: shows('overview') || shows('uncategorized'),
   })
 
   const { data: spending, isLoading: spendingLoading } = useQuery({
-    queryKey: ['dashboard', 'spending', selectedMonth, activeAccountIds],
-    queryFn: () => dashboard.spendingByCategory(monthParam, acctIds),
+    queryKey: ['dashboard', 'spending', selectedMonth, activeAccountIds, installmentScope],
+    queryFn: () => dashboard.spendingByCategory(monthParam, acctIds, installmentScope),
     enabled: !noAccounts && shows('spending-by-category'),
   })
 
@@ -351,13 +358,14 @@ export default function DashboardPage() {
   })
 
   const { data: currentMonthTxs, isLoading: currentTxLoading } = useQuery({
-    queryKey: ['transactions', 'cumulative', selectedMonth, activeAccountIds],
+    queryKey: ['transactions', 'cumulative', selectedMonth, activeAccountIds, installmentScope],
     queryFn: () => transactions.list({
       from: monthStart,
       to: monthEnd,
       limit: 500,
       exclude_transfers: true,
       account_ids: acctIds,
+      ...installmentsParam(installmentScope),
     }),
     enabled: !noAccounts && shows('transactions'),
   })
@@ -366,12 +374,13 @@ export default function DashboardPage() {
   // collection's accounts. Only fetched while the calendar is on screen.
   const calendarAccountIds = acctIds && acctIds.length > 0 ? acctIds : undefined
   const { data: calendarData, isLoading: calendarLoading } = useQuery({
-    queryKey: ['transactions', 'calendar', selectedMonth, activeAccountIds, calendarDateBasis],
+    queryKey: ['transactions', 'calendar', selectedMonth, activeAccountIds, calendarDateBasis, installmentScope],
     enabled: txViewMode === 'calendar' && !noAccounts && shows('transactions'),
     queryFn: () => transactions.calendar({
       month: monthStart,
       account_ids: calendarAccountIds,
       date_basis: calendarDateBasis,
+      ...installmentsParam(installmentScope),
     }),
   })
 
@@ -899,6 +908,7 @@ export default function DashboardPage() {
     activeWalletIds,
     noAccounts,
     currency: userCurrency,
+    installments: installmentScope,
   }
 
   // What each widget shows; the grid places them as this person arranged them.
@@ -1997,6 +2007,16 @@ export default function DashboardPage() {
               className="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-border hover:text-foreground transition-all text-base"
               onClick={() => handleMonthChange(shiftMonth(selectedMonth, 1))}
             >&#8250;</button>
+            <Select value={installmentScope} onValueChange={(value) => setInstallmentScope(parseInstallmentScope(value))}>
+              <SelectTrigger size="sm" className="h-8 w-auto gap-1.5 bg-card text-sm" aria-label={t('dashboard.installmentsFilter.label')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {INSTALLMENT_SCOPES.map((scope) => (
+                  <SelectItem key={scope} value={scope}>{t(`dashboard.installmentsFilter.${scope}`)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <PageRefreshButton
               onRefresh={() => queryClient.refetchQueries({ type: 'active' })}
               refreshing={summaryFetching}
@@ -2072,8 +2092,10 @@ export default function DashboardPage() {
               // Scoped cards count full amounts, so the share flags follow
               // the scope in effect now, even if the collection changed
               // while the panel was open.
-              ownShare: drillDown.ownShare && !(drillDown.account_ids ?? acctIds),
-              ownShareCredits: drillDown.ownShareCredits && !(drillDown.account_ids ?? acctIds),
+              // The installments filter counts raw amounts too (ADR 0054).
+              ownShare: drillDown.ownShare && !(drillDown.account_ids ?? acctIds) && installmentScope === 'all',
+              ownShareCredits: drillDown.ownShareCredits && !(drillDown.account_ids ?? acctIds) && installmentScope === 'all',
+              installments: installmentScope,
             }
             : null
         }

@@ -910,7 +910,13 @@
     "ratesRefreshed": "Tassi di cambio aggiornati",
     "ratesError": "Impossibile aggiornare i tassi di cambio",
     "cashBalance": "Liquidità",
-    "investmentAccounts": "Conti di investimento"
+    "investmentAccounts": "Conti di investimento",
+    "installmentsFilter": {
+      "label": "Filtro rate",
+      "all": "Tutte le spese",
+      "without": "Senza rate",
+      "only": "Solo rate"
+    }
   },
   "transactions": {
     "title": "Transazioni",

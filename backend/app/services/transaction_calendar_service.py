@@ -26,7 +26,12 @@ from app.services.dashboard_service import (
     _daily_balance_deltas_by_date,
     _get_forecast_transactions,
 )
-from app.services._query_filters import reporting_date_col, reporting_date_value
+from app.services._query_filters import (
+    InstallmentScope,
+    in_installment_scope,
+    reporting_date_col,
+    reporting_date_value,
+)
 from app.services.admin_service import get_credit_card_accounting_mode
 from app.services.fx_rate_service import convert as fx_convert
 from app.services.viewer_currency import ViewerCurrency, viewer_currency
@@ -43,12 +48,16 @@ async def get_transaction_calendar(
     month: Optional[date] = None,
     account_ids: Optional[list[uuid.UUID]] = None,
     date_basis: Literal["reporting", "bank"] = "reporting",
+    installments: InstallmentScope = "all",
 ) -> TransactionCalendarResponse:
     """Build a read-only month-grid transaction calendar.
 
     The calendar shows posted/manual transactions plus virtual recurring
     occurrences. Virtual rows are never persisted; they only affect the daily
     projected ending balance returned by this read endpoint.
+
+    ``installments`` (the dashboard's filter, ADR 0054) narrows the rows and
+    the day totals; the balances keep every row, as balances do everywhere.
     """
     if month is None:
         month = app_today().replace(day=1)
@@ -138,7 +147,7 @@ async def get_transaction_calendar(
     )
     for tx in actual_rows:
         activity_date = _activity_date(tx, date_basis, accounting_mode)
-        if activity_date not in days:
+        if activity_date not in days or not in_installment_scope(tx, installments):
             continue
         day = days[activity_date]
         amount_primary = await _viewer_primary_amount(session, viewer, tx, primary_currency)
@@ -187,6 +196,14 @@ async def get_transaction_calendar(
         activity_date = _activity_date(tx, date_basis, accounting_mode)
         if activity_date not in days:
             continue
+        ignored = bool(tx.is_ignored or (tx.category and tx.category.is_ignored))
+        if not in_installment_scope(tx, installments):
+            # Out of the day's rows and totals, never out of the balance.
+            if not ignored:
+                forecast_deltas[tx.date] = forecast_deltas.get(tx.date, 0.0) + await _signed_balance_delta_primary(
+                    session, tx, primary_currency
+                )
+            continue
         day = days[activity_date]
         amount_primary = await _viewer_primary_amount(session, viewer, tx, primary_currency)
         parts = _category_parts(tx)
@@ -232,6 +249,10 @@ async def get_transaction_calendar(
     )
     start_balance += carried_projected_delta
     for item, signed_delta, parts in projected_items:
+        if installments == "only":
+            # A recurring rule is never an installment; its balance delta
+            # still counts below.
+            continue
         day = days[item.date]
         # Ignored projections stay out of every aggregate, exactly like ignored
         # actuals: out of the activity buckets here, and out of the balance deltas

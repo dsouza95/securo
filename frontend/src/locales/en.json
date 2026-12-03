@@ -907,7 +907,13 @@
     "fxRateUsed": "FX rate: {{rate}}",
     "refreshRates": "Refresh FX rates",
     "ratesRefreshed": "FX rates updated",
-    "ratesError": "Failed to update FX rates"
+    "ratesError": "Failed to update FX rates",
+    "installmentsFilter": {
+      "label": "Installments filter",
+      "all": "All spending",
+      "without": "Without installments",
+      "only": "Installments only"
+    }
   },
   "transactions": {
     "title": "Transactions",

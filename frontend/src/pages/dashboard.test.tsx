@@ -1387,3 +1387,20 @@ it('renders ReportingDateBadge on shifted credit-card rows in Dashboard Period T
   expect(screen.getByText(/Reporting date:/)).toBeInTheDocument()
   expect(screen.getByText(/Bank date:/)).toBeInTheDocument()
 })
+
+it('asks every spending widget for installments only once that filter is picked', async () => {
+  const { user } = renderWithProviders(
+    <TooltipProvider delayDuration={0}>
+      <DashboardPage />
+    </TooltipProvider>,
+  )
+
+  await user.click(await screen.findByRole('combobox', { name: t('dashboard.installmentsFilter.label') }))
+  await user.click(await screen.findByRole('option', { name: t('dashboard.installmentsFilter.only') }))
+
+  await waitFor(() =>
+    expect(api.dashboard.summary).toHaveBeenLastCalledWith(expect.any(String), undefined, undefined, undefined, 'only'),
+  )
+  expect(api.dashboard.spendingByCategory).toHaveBeenLastCalledWith(expect.any(String), undefined, 'only')
+  expect(api.transactions.list).toHaveBeenLastCalledWith(expect.objectContaining({ installments: 'only' }))
+})

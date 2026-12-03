@@ -937,7 +937,13 @@
     "fxRateUsed": "Kurz: {{rate}}",
     "refreshRates": "Obnovit kurzy",
     "ratesRefreshed": "Kurzy aktualizovány",
-    "ratesError": "Kurzy se nepodařilo aktualizovat"
+    "ratesError": "Kurzy se nepodařilo aktualizovat",
+    "installmentsFilter": {
+      "label": "Filtr splátek",
+      "all": "Všechny výdaje",
+      "without": "Bez splátek",
+      "only": "Jen splátky"
+    }
   },
   "transactions": {
     "title": "Transakce",

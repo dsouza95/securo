@@ -11,6 +11,7 @@ from app.api.reports import plugin_view_response
 from app.schemas.report import PluginReportResponse
 from app.schemas.dashboard import DashboardSummary, SpendingByCategory, MonthlyTrend, ProjectedTransaction, BalanceHistory, InstallmentsSummary
 from app.services import dashboard_service, installment_summary_service
+from app.services._query_filters import InstallmentScope
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -21,12 +22,13 @@ async def get_summary(
     balance_date: Optional[date] = Query(None),
     account_ids: Optional[list[uuid.UUID]] = Query(None),
     asset_group_ids: Optional[list[uuid.UUID]] = Query(None),
+    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`)."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
     return await dashboard_service.get_summary(
         session, ctx.workspace.id, ctx.user_id, month, balance_date, account_ids,
-        asset_group_ids,
+        asset_group_ids, installments,
     )
 
 
@@ -34,11 +36,12 @@ async def get_summary(
 async def get_spending_by_category(
     month: Optional[date] = Query(None),
     account_ids: Optional[list[uuid.UUID]] = Query(None),
+    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`)."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
     return await dashboard_service.get_spending_by_category(
-        session, ctx.workspace.id, ctx.user_id, month, account_ids
+        session, ctx.workspace.id, ctx.user_id, month, account_ids, installments
     )
 
 
@@ -59,11 +62,12 @@ async def get_installments(
 async def get_monthly_trend(
     months: int = Query(6, ge=1, le=12),
     account_ids: Optional[list[uuid.UUID]] = Query(None),
+    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`)."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
     return await dashboard_service.get_monthly_trend(
-        session, ctx.workspace.id, ctx.user_id, months, account_ids
+        session, ctx.workspace.id, ctx.user_id, months, account_ids, installments
     )
 
 
