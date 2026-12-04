@@ -1267,7 +1267,8 @@
     "suggestionBadge": "Frage",
     "suggestionBadgeTooltip": "Eine Zahlung könnte diese Rechnung begleichen. Öffnen Sie die Warteschlange.",
     "clearGroupFilter": "Gruppenfilter entfernen",
-    "attachmentNoPreview": "Für diese Datei gibt es keine Vorschau. Lade sie herunter, um sie zu öffnen."
+    "attachmentNoPreview": "Für diese Datei gibt es keine Vorschau. Lade sie herunter, um sie zu öffnen.",
+    "installmentsFilter": "Raten"
   },
   "accounts": {
     "title": "Konten",

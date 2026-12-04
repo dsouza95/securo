@@ -1267,7 +1267,8 @@
     "suggestionBadge": "Kérdés",
     "suggestionBadgeTooltip": "Lehet, hogy egy befizetés kiegyenlíti ezt. Nyisd meg a sort a válaszhoz.",
     "clearGroupFilter": "Csoportszűrő törlése",
-    "attachmentNoPreview": "Ehhez a fájlhoz nincs előnézet. Töltsd le a megnyitáshoz."
+    "attachmentNoPreview": "Ehhez a fájlhoz nincs előnézet. Töltsd le a megnyitáshoz.",
+    "installmentsFilter": "Részletek"
   },
   "accounts": {
     "title": "Számlák",

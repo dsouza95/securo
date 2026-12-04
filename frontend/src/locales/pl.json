@@ -1310,7 +1310,8 @@
     "suggestionBadge": "Pytanie",
     "suggestionBadgeTooltip": "Płatność może opłacić tę fakturę. Otwórz kolejkę, aby odpowiedzieć.",
     "clearGroupFilter": "Wyczyść filtr grupy",
-    "attachmentNoPreview": "Brak podglądu tego pliku. Pobierz go, aby go otworzyć."
+    "attachmentNoPreview": "Brak podglądu tego pliku. Pobierz go, aby go otworzyć.",
+    "installmentsFilter": "Raty"
   },
   "accounts": {
     "title": "Konta",

@@ -17,6 +17,8 @@ A purchase in installments lands as one row per month, so a month's spending mix
 - **Raw amounts while it is on**, as under a collection (issue #105): the share-of-split adjustments read every row of a month, so they stay off and the numbers stay consistent with each other.
 - **On the dashboard** it is a select in the header (`frontend/src/pages/dashboard.tsx`, values in `frontend/src/lib/installment-scope.ts`), kept in the URL as `installments` like the month and the view, and handed to every widget and to the drill-down panel.
 
+- **Amended 2026-12-03: the transactions page too.** The same filter is in its filter menu (desktop and phone, `frontend/src/components/transactions-filter-bar.tsx`, `frontend/src/components/mobile-transactions-filter-menu.tsx`), kept in the URL as `installments`, and applied to the list, the calendar and `/api/transactions/export`, so an export holds what the list shows.
+
 ## Consequences
 
 - "Without installments" shows what the month's own decisions cost; "Installments only" shows what is financed, month by month.
@@ -25,4 +27,4 @@ A purchase in installments lands as one row per month, so a month's spending mix
 
 ## Enforced by
 
-`backend/tests/test_dashboard_installments_filter.py`, `frontend/src/lib/installment-scope.test.ts`, `frontend/src/pages/dashboard.test.tsx`.
+`backend/tests/test_dashboard_installments_filter.py`, `frontend/src/lib/installment-scope.test.ts`, `frontend/src/pages/dashboard.test.tsx`, `frontend/src/pages/transactions-installments.test.tsx`.

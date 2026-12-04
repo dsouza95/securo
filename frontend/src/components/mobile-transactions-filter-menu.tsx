@@ -12,6 +12,7 @@ import {
   EyeClosed,
   Flag,
   Inbox,
+  Layers,
   ListChecks,
   Store,
   Tag,
@@ -19,6 +20,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
+import { INSTALLMENT_SCOPES, parseInstallmentScope, type InstallmentScope } from '@/lib/installment-scope'
 import { Button } from '@/components/ui/button'
 import { CategoryFilterContent } from '@/components/category-filter-content'
 import {
@@ -41,6 +43,7 @@ export type MobileFilterView =
   | 'group'
   | 'type'
   | 'status'
+  | 'installments'
   | 'ignored'
   | 'flagged'
   | 'unpaid'
@@ -73,6 +76,7 @@ interface MobileTransactionsFilterMenuProps {
   groupId: string
   type: string
   status: string
+  installments: InstallmentScope
   hideIgnored: boolean
   filterUnpaid: boolean
   flagFilter: FlagFilter
@@ -99,6 +103,7 @@ interface MobileTransactionsFilterMenuProps {
   onGroupIdChange: (value: string) => void
   onTypeChange: (value: string) => void
   onStatusChange: (value: string) => void
+  onInstallmentsChange: (value: InstallmentScope) => void
   onHideIgnoredChange: (value: boolean) => void
   onUnpaidChange: (value: boolean) => void
   onFlagFilterChange: (value: FlagFilter) => void
@@ -533,6 +538,7 @@ function buildRootOptions(
     { view: 'group', icon: Users, label: labels.group, summary: summaries.group },
     { view: 'type', icon: ArrowUpDown, label: labels.type, summary: summaries.type },
     { view: 'status', icon: ListChecks, label: labels.status, summary: summaries.status },
+    { view: 'installments', icon: Layers, label: labels.installments, summary: summaries.installments },
     { view: 'ignored', icon: EyeClosed, label: labels.ignored, summary: summaries.ignored },
     { view: 'flagged', icon: Flag, label: labels.flagged, summary: summaries.flagged },
     { view: 'unpaid', icon: CircleDashed, label: labels.unpaid, summary: summaries.unpaid },
@@ -541,7 +547,7 @@ function buildRootOptions(
   ]
   if (!showUnread) return options
   // The review queue sits next to the ignored switch, its sibling reading mode.
-  options.splice(7, 0, {
+  options.splice(8, 0, {
     view: 'unread',
     icon: Inbox,
     label: labels.unread,
@@ -561,6 +567,7 @@ function buildLabels(
     group: t('splitGroups.group'),
     type: t('transactions.type'),
     status: t('transactions.status'),
+    installments: t('transactions.installmentsFilter'),
     ignored: t('transactions.ignoredRows'),
     flagged: t('transactions.flagged'),
     unpaid: t('transactions.onlyUnpaid'),
@@ -601,6 +608,10 @@ function MobileFilterDetail({
   if (menu.view === 'status') {
     const options = [allOption, { value: 'pending', label: t('transactions.statusPending') }, { value: 'posted', label: t('transactions.statusPosted') }]
     return <MobileSelectionView options={options} selectedValue={menu.status} onChange={menu.onStatusChange} />
+  }
+  if (menu.view === 'installments') {
+    const options = INSTALLMENT_SCOPES.map((scope) => ({ value: scope, label: t(`dashboard.installmentsFilter.${scope}`) }))
+    return <MobileSelectionView options={options} selectedValue={menu.installments} onChange={(value) => menu.onInstallmentsChange(parseInstallmentScope(value))} />
   }
   if (menu.view === 'ignored') {
     const options = [
