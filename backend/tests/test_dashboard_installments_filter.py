@@ -125,3 +125,13 @@ async def test_monthly_trend_follows_the_filter(client, auth_headers, month_with
         assert response.status_code == 200
         expenses[scope] = next(row["expenses"] for row in response.json() if row["month"] == key)
     assert expenses == {"all": 350, "without": 50, "only": 300}
+
+
+@pytest.mark.asyncio
+async def test_export_follows_the_filter(client, auth_headers, month_with_an_installment):
+    response = await client.get(
+        "/api/transactions/export", params={"installments": "without"}, headers=auth_headers,
+    )
+    assert response.status_code == 200
+    assert "BAKERY" in response.text
+    assert "NOTEBOOK 02/06" not in response.text

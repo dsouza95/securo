@@ -14,6 +14,7 @@ import {
   EyeClosed,
   Flag,
   Inbox,
+  Layers,
   ListChecks,
   ListFilter,
   Search,
@@ -46,6 +47,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FlagFilter } from '@/lib/transaction-flag'
+import { INSTALLMENT_SCOPES, type InstallmentScope } from '@/lib/installment-scope'
 import { localDateString } from '@/lib/date-utils'
 import { formatDateRange } from '@/lib/date-range-format'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
@@ -78,6 +80,9 @@ interface TransactionsFilterBarProps {
   onTypeChange: (value: string) => void
   filterStatus: string
   onStatusChange: (value: string) => void
+  /** The installments filter (ADR 0054). */
+  filterInstallments: InstallmentScope
+  onInstallmentsChange: (value: InstallmentScope) => void
   /** Only the rows still waiting to be paid (issue #15). */
   filterUnpaid: boolean
   onUnpaidChange: (value: boolean) => void
@@ -133,6 +138,8 @@ export function TransactionsFilterBar({
   onTypeChange,
   filterStatus,
   onStatusChange,
+  filterInstallments,
+  onInstallmentsChange,
   filterUnpaid,
   onUnpaidChange,
   hideIgnored,
@@ -265,6 +272,7 @@ export function TransactionsFilterBar({
     !!filterGroupId ||
     !!filterType ||
     !!filterStatus ||
+    filterInstallments !== 'all' ||
     filterUnpaid ||
     hideIgnored ||
     !!filterFlag ||
@@ -300,6 +308,9 @@ export function TransactionsFilterBar({
       : filterStatus === 'posted'
         ? t('transactions.statusPosted')
         : ''
+
+  const installmentsLabel =
+    filterInstallments === 'all' ? '' : t(`dashboard.installmentsFilter.${filterInstallments}`)
 
   const dateLabel = useMemo(() => {
     if (!filterFrom && !filterTo) return null
@@ -516,6 +527,7 @@ export function TransactionsFilterBar({
                   group: selectedGroup?.name,
                   type: typeLabel,
                   status: statusLabel,
+                  installments: installmentsLabel,
                   ignored: hideIgnored ? t('transactions.ignoredHide') : undefined,
                   flagged: flagLabel || undefined,
                   unpaid: filterUnpaid ? t('transactions.onlyUnpaid') : undefined,
@@ -534,6 +546,8 @@ export function TransactionsFilterBar({
                 onTypeChange={onTypeChange}
                 status={filterStatus}
                 onStatusChange={onStatusChange}
+                installments={filterInstallments}
+                onInstallmentsChange={onInstallmentsChange}
                 hideIgnored={hideIgnored}
                 onHideIgnoredChange={onHideIgnoredChange}
                 filterUnpaid={filterUnpaid}
@@ -968,6 +982,44 @@ export function TransactionsFilterBar({
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
 
+                {/* Installments (ADR 0054): every row, without them, or only them */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+                    <Layers size={14} className="text-muted-foreground" />
+                    <span className="flex-1">{t('transactions.installmentsFilter')}</span>
+                    {installmentsLabel && (
+                      <span className="max-w-[90px] truncate text-[11px] text-muted-foreground">
+                        {installmentsLabel}
+                      </span>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent
+                      sideOffset={8}
+                      className="w-[220px] p-1"
+                    >
+                      {INSTALLMENT_SCOPES.map((scope) => (
+                        <DropdownMenuItem
+                          key={scope}
+                          onSelect={() => onInstallmentsChange(scope)}
+                          className={cn(
+                            'gap-2 rounded-sm px-2 py-1.5 text-[13px]',
+                            filterInstallments === scope && 'bg-primary/5',
+                          )}
+                        >
+                          <span className="size-2.5 shrink-0" />
+                          <span className="min-w-0 flex-1 truncate text-start">
+                            {t(`dashboard.installmentsFilter.${scope}`)}
+                          </span>
+                          {filterInstallments === scope && (
+                            <Check size={13} className="text-primary" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+
                 {/* Rows still waiting to be paid (issue #15): a switch, like
                     hiding ignored rows. */}
                 <DropdownMenuItem
@@ -1334,6 +1386,14 @@ export function TransactionsFilterBar({
                 label={t('transactions.status')}
                 value={statusLabel}
                 onRemove={() => onStatusChange('')}
+              />
+            )}
+            {installmentsLabel && (
+              <FilterChip
+                icon={<Layers size={12} />}
+                label={t('transactions.installmentsFilter')}
+                value={installmentsLabel}
+                onRemove={() => onInstallmentsChange('all')}
               />
             )}
             {filterUnpaid && (

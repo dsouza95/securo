@@ -1267,7 +1267,8 @@
     "suggestionBadge": "Vraag",
     "suggestionBadgeTooltip": "Een betaling kan deze factuur voldoen. Open de wachtrij om te antwoorden.",
     "clearGroupFilter": "Groepsfilter wissen",
-    "attachmentNoPreview": "Er is geen voorbeeld van dit bestand. Download het om het te openen."
+    "attachmentNoPreview": "Er is geen voorbeeld van dit bestand. Download het om het te openen.",
+    "installmentsFilter": "Termijnen"
   },
   "accounts": {
     "title": "Rekeningen",

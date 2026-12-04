@@ -415,6 +415,7 @@ async def export_transactions(
     flag_due: Optional[FlagDue] = Query(None, description="Flagged rows past their reminder date (overdue) or due within a week (soon)"),
     unread_only: bool = Query(False, description="Export only rows nobody has reviewed yet (issue #636)"),
     tags: Optional[List[str]] = Query(None),
+    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`) (ADR 0054)."),
     transaction_ids: Optional[List[uuid.UUID]] = Query(None, description="If set, exports exactly these rows (scoped to the workspace); other filters are ignored."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
@@ -444,6 +445,7 @@ async def export_transactions(
             unpaid_only=unpaid_only,
             unread_only=unread_only,
             tags=tags,
+            installments=installments,
         )
 
     output = io.StringIO()

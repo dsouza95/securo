@@ -964,6 +964,8 @@ export const transactions = {
     return data
   },
   export: async (params?: {
+    /** The installments filter (ADR 0054). */
+    installments?: InstallmentScope
     account_id?: string
     account_ids?: string[]
     linked_card_ids?: string[]

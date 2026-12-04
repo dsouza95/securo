@@ -1271,7 +1271,8 @@
     "suggestionBadge": "Domanda",
     "suggestionBadgeTooltip": "Un pagamento potrebbe saldare questa fattura. Apri la coda per rispondere.",
     "clearGroupFilter": "Rimuovi filtro gruppo",
-    "attachmentNoPreview": "Nessuna anteprima per questo file. Scaricalo per aprirlo."
+    "attachmentNoPreview": "Nessuna anteprima per questo file. Scaricalo per aprirlo.",
+    "installmentsFilter": "Rate"
   },
   "accounts": {
     "title": "Conti",

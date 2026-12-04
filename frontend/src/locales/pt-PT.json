@@ -1270,7 +1270,8 @@
     "suggestionBadge": "Pergunta",
     "suggestionBadgeTooltip": "Um pagamento pode liquidar esta cobrança. Abra a fila para responder.",
     "clearGroupFilter": "Limpar filtro de grupo",
-    "attachmentNoPreview": "Não há pré-visualização para este ficheiro. Transfira-o para o abrir."
+    "attachmentNoPreview": "Não há pré-visualização para este ficheiro. Transfira-o para o abrir.",
+    "installmentsFilter": "Prestações"
   },
   "accounts": {
     "title": "Contas",

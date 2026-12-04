@@ -53,6 +53,7 @@ import type { Transaction, Rule, InstallmentSeriesInput, TransactionApplyScope, 
 import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog'
 import { TransactionFlagMarker } from '@/components/transaction-flag-marker'
 import { flagFilterToParam, parseFlagFilter, type FlagFilter } from '@/lib/transaction-flag'
+import { installmentsParam, parseInstallmentScope, type InstallmentScope } from '@/lib/installment-scope'
 import { PageHeader } from '@/components/page-header'
 import { calculateRangeSelection } from '@/lib/selection-utils'
 import { isManualInstallmentSeriesRow } from '@/lib/installment-series'
@@ -203,6 +204,7 @@ export default function TransactionsPage() {
   const [filterGroupId, setFilterGroupId] = useState<string>(searchParams.get('group_id') ?? '')
   const [filterType, setFilterType] = useState<string>(searchParams.get('type') ?? '')
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') ?? '')
+  const [filterInstallments, setFilterInstallments] = useState<InstallmentScope>(() => parseInstallmentScope(searchParams.get('installments')))
   // "Only unpaid" narrows the ledger to the rows the user still has to settle
   // (issue #15). Kept in the URL so a link shows the same list.
   const [filterUnpaid, setFilterUnpaid] = useState<boolean>(
@@ -317,6 +319,7 @@ export default function TransactionsPage() {
     setFilterGroupId(searchParams.get('group_id') ?? '')
     setFilterType(searchParams.get('type') ?? '')
     setFilterStatus(searchParams.get('status') ?? '')
+    setFilterInstallments(parseInstallmentScope(searchParams.get('installments')))
     setFilterUnpaid(searchParams.get('unpaid') === '1')
     setFilterFlag(parseFlagFilter(searchParams.get('flagged')))
     const urlHideIgnored = searchParams.get('hide_ignored')
@@ -359,6 +362,7 @@ export default function TransactionsPage() {
         ['group_id', filterGroupId],
         ['type', filterType],
         ['status', filterStatus],
+        ['installments', filterInstallments === 'all' ? '' : filterInstallments],
         ['unpaid', filterUnpaid ? '1' : ''],
         ['flagged', flagFilterToParam(filterFlag)],
         ['category_id', filterCategoryIds.join(',')],
@@ -388,6 +392,7 @@ export default function TransactionsPage() {
     filterGroupId,
     filterType,
     filterStatus,
+    filterInstallments,
     filterUnpaid,
     filterFlag,
     filterCategoryIds,
@@ -416,7 +421,7 @@ export default function TransactionsPage() {
     setSelectedIds(new Set())
     setLastSelectedId(null)
     setBulkCategory('')
-  }, [page, filterAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterType, filterStatus, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, searchQuery, onlyUnread])
+  }, [page, filterAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterType, filterStatus, filterInstallments, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, searchQuery, onlyUnread])
 
   useEffect(() => {
     if (viewMode === 'calendar') {
@@ -469,7 +474,7 @@ export default function TransactionsPage() {
     && activeAccountIds !== null && activeAccountIds.length === 0
 
   const { data, isLoading, isFetching, isSuccess, isFetchedAfterMount, fetchStatus, refetch } = useQuery({
-    queryKey: ['transactions', page, limit, effectiveAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterGroupId, filterType, filterStatus, filterUnpaid, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, hideIgnored, onlyUnread, searchQuery, tagFilters, isMobile ? 'date' : grid.sortBy, isMobile ? 'desc' : grid.sortDir],
+    queryKey: ['transactions', page, limit, effectiveAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterGroupId, filterType, filterStatus, filterInstallments, filterUnpaid, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, hideIgnored, onlyUnread, searchQuery, tagFilters, isMobile ? 'date' : grid.sortBy, isMobile ? 'desc' : grid.sortDir],
     enabled: !noAccounts,
     queryFn: () =>
       transactions.list({
@@ -482,6 +487,7 @@ export default function TransactionsPage() {
         group_id: filterGroupId || undefined,
         type: filterType || undefined,
         status: filterStatus || undefined,
+        ...installmentsParam(filterInstallments),
         unpaid_only: filterUnpaid || undefined,
         uncategorized: filterUncategorized ? true : undefined,
         from: filterFrom || undefined,
@@ -546,12 +552,13 @@ export default function TransactionsPage() {
   const calendarMonth = steppedMonth
   const calendarAccountIds = filterAccountIds.length === 1 ? filterAccountIds : []
   const { data: calendarData, isLoading: calendarLoading, isFetching: calendarFetching, refetch: refetchCalendar } = useQuery({
-    queryKey: ['transactions', 'calendar', calendarMonth, calendarAccountIds, calendarDateBasis],
+    queryKey: ['transactions', 'calendar', calendarMonth, calendarAccountIds, calendarDateBasis, filterInstallments],
     enabled: viewMode === 'calendar',
     queryFn: () => transactions.calendar({
       month: `${calendarMonth}-01`,
       account_ids: calendarAccountIds.length === 1 ? calendarAccountIds : undefined,
       date_basis: calendarDateBasis,
+      ...installmentsParam(filterInstallments),
     }),
   })
 
@@ -568,6 +575,7 @@ export default function TransactionsPage() {
     group_id: filterGroupId || undefined,
     type: filterType || undefined,
     status: filterStatus || undefined,
+    installments: filterInstallments === 'all' ? undefined : filterInstallments,
     unpaid_only: filterUnpaid || undefined,
     flagged: filterFlag || undefined,
     uncategorized: filterUncategorized || undefined,
@@ -1211,6 +1219,7 @@ export default function TransactionsPage() {
           payee_id: filterPayee || undefined,
           type: filterType || undefined,
           status: filterStatus || undefined,
+          ...installmentsParam(filterInstallments),
           uncategorized: filterUncategorized ? true : undefined,
           from: filterFrom || undefined,
           to: filterTo || undefined,
@@ -1770,6 +1779,8 @@ export default function TransactionsPage() {
         onTypeChange={(v) => { setFilterType(v); setPage(1) }}
         filterStatus={filterStatus}
         onStatusChange={(v) => { setFilterStatus(v); setPage(1) }}
+        filterInstallments={filterInstallments}
+        onInstallmentsChange={(v) => { setFilterInstallments(v); setPage(1) }}
         filterUnpaid={filterUnpaid}
         onUnpaidChange={(v) => { setFilterUnpaid(v); setPage(1) }}
         hideIgnored={hideIgnored}
@@ -1798,6 +1809,7 @@ export default function TransactionsPage() {
           setFilterGroupId('')
           setFilterType('')
           setFilterStatus('')
+          setFilterInstallments('all')
           setFilterUnpaid(false)
           setFilterFlag('')
           setFilterMinAmount('')
