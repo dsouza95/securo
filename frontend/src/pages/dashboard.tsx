@@ -402,6 +402,16 @@ export default function DashboardPage() {
     enabled: shows('transactions'),
   })
 
+  // Under the installments filter the budgets endpoint still counts every
+  // row, so the month-over-month change reads last month through the same
+  // filter instead (ADR 0054).
+  const previousMonth = shiftMonth(selectedMonth, -1)
+  const { data: previousSpending } = useQuery({
+    queryKey: ['dashboard', 'spending', previousMonth, activeAccountIds, installmentScope],
+    queryFn: () => dashboard.spendingByCategory(`${previousMonth}-01`, acctIds, installmentScope),
+    enabled: !noAccounts && shows('spending-by-category') && installmentScope !== 'all',
+  })
+
   const { data: budgetComparison } = useQuery({
     queryKey: ['budgets', 'comparison', selectedMonth],
     queryFn: () => budgets.comparison(monthParam),
@@ -724,6 +734,8 @@ export default function DashboardPage() {
         budgetMap.set(b.category_id, b)
       }
     }
+    const filtered = installmentScope !== 'all'
+    const previousByCategory = new Map((previousSpending ?? []).map((p) => [p.category_id, p.projected_total]))
     return spending
       .filter(s => s.category_id !== null)
       .map(s => {
@@ -734,7 +746,9 @@ export default function DashboardPage() {
         // need the actual/forecast split, while `projected_total` is the
         // user-visible all-in amount.
         const actual = s.projected_total
-        const prevAmount = budget ? Number(budget.projected_prev_month_amount) : 0
+        const prevAmount = filtered
+          ? previousByCategory.get(s.category_id) ?? 0
+          : budget ? Number(budget.projected_prev_month_amount) : 0
         let momPct: number | null = null
         if (prevAmount > 0) {
           momPct = ((actual - prevAmount) / prevAmount) * 100
@@ -748,12 +762,18 @@ export default function DashboardPage() {
           category_color: s.category_color,
           actual,
           budget_amount: budget ? Number(budget.budget_amount) : null,
-          percentage_used: budget?.percentage_used ?? null,
+          // The server's percentage counts every row; under the filter it is
+          // the same ratio (projected spending over the budget) of what shows.
+          percentage_used: filtered
+            ? budget && Number(budget.budget_amount) > 0
+              ? Math.round((actual / Number(budget.budget_amount)) * 1000) / 10
+              : null
+            : budget?.percentage_used ?? null,
           momPct,
         }
       })
       .sort((a, b) => catSortDesc ? b.actual - a.actual : a.actual - b.actual)
-  }, [spending, budgetComparison, catSortDesc])
+  }, [spending, budgetComparison, catSortDesc, installmentScope, previousSpending])
 
   const [txPage, setTxPage] = useState(1)
   const [txSortDesc, setTxSortDesc] = useState(true)
@@ -1975,7 +1995,7 @@ export default function DashboardPage() {
         section={greeting}
         title={monthLabel(selectedMonth, uiLocale).replace(/^\w/, c => c.toUpperCase())}
         action={
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               className="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-border hover:text-foreground transition-all text-base"
               onClick={() => handleMonthChange(shiftMonth(selectedMonth, -1))}
@@ -2008,7 +2028,8 @@ export default function DashboardPage() {
               onClick={() => handleMonthChange(shiftMonth(selectedMonth, 1))}
             >&#8250;</button>
             <Select value={installmentScope} onValueChange={(value) => setInstallmentScope(parseInstallmentScope(value))}>
-              <SelectTrigger size="sm" className="h-8 w-auto gap-1.5 bg-card text-sm" aria-label={t('dashboard.installmentsFilter.label')}>
+              {/* Its own row on a phone, where the header is narrower than its controls. */}
+              <SelectTrigger size="sm" className="order-last h-8 w-full gap-1.5 bg-card text-sm sm:order-none sm:w-auto" aria-label={t('dashboard.installmentsFilter.label')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
