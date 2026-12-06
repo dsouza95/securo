@@ -1066,6 +1066,25 @@ it('identifies each category in its spending progress bar accessible name', asyn
   expect(screen.getByRole('progressbar', { name: `${t('dashboard.spendingByCategory')}: Groceries` })).toHaveAttribute('aria-valuenow', '40')
 })
 
+it('reads the budget bar and the change from last month through the installments filter', async () => {
+  // Every row: R$ 450 of a R$ 900 budget. Installments only: R$ 90 now, R$ 60 last month.
+  api.dashboard.spendingByCategory.mockImplementation(async (month: string, _ids?: string[], scope?: string) => {
+    if (scope !== 'only') return [{ category_id: 'rent', category_name: 'Rent', projected_total: 450, total: 450 }]
+    const thisMonth = new Date()
+    const current = `${thisMonth.getFullYear()}-${String(thisMonth.getMonth() + 1).padStart(2, '0')}-01`
+    return [{ category_id: 'rent', category_name: 'Rent', projected_total: month === current ? 90 : 60, total: 0 }]
+  })
+  api.budgets.comparison.mockResolvedValue([
+    { category_id: 'rent', budget_amount: 900, percentage_used: 50, projected_prev_month_amount: 450 },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>, { route: '/?installments=only' })
+
+  const bar = await screen.findByRole('progressbar', { name: `${t('dashboard.spendingByCategory')}: Rent` })
+  await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '10'))
+  // 90 against last month's 60, both installments only: up 50%.
+  expect(await screen.findByText('\u219150%')).toBeInTheDocument()
+})
+
 describe('Dashboard arranged from the library', () => {
   const regions = () => screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
 
