@@ -1073,9 +1073,14 @@ it("shows whether each category's budget is on track for the month", async () =>
   api.budgets.comparison.mockResolvedValue([
     { category_id: 'food', budget_amount: 1000, percentage_used: 60, projected_prev_month_amount: 0, spent_to_date: 600, expected_to_date: 322.58, pace: 'ahead' },
   ])
-  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  const { user } = renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
 
-  expect(await screen.findByText(t('budgets.pace.ahead'))).toBeInTheDocument()
+  const detail = t('budgets.pace.detail', { spent: '$600.00', expected: '$322.58' })
+  const badge = await screen.findByRole('button', { name: `${t('budgets.pace.ahead')}: ${detail}` })
+  // A tap shows the numbers without opening the category's transactions.
+  await user.pointer({ keys: '[TouchA]', target: badge })
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(detail)
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 })
 
 it('reads the budget bar and the change from last month through the installments filter', async () => {

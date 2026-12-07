@@ -1626,8 +1626,7 @@
       "will_exceed": "बजट पार होगा",
       "ahead": "रफ़्तार से आगे",
       "on_track": "सही रफ़्तार पर",
-      "detail": "{{spent}} खर्च · {{expected}} आज तक अपेक्षित",
-      "marker": "आज तक अपेक्षित"
+      "detail": "{{spent}} खर्च · {{expected}} आज तक अपेक्षित"
     }
   },
   "goals": {

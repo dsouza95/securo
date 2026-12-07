@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import type { BudgetPace } from '@/types'
 
@@ -12,18 +14,39 @@ const TONE: Record<BudgetPace, string> = {
 
 /**
  * Where a budget stands for the month (ADR 0055): on track, ahead of a steady
- * pace, going over with what is known to come, or over already.
+ * pace, going over with what is known to come, or over already. With a
+ * `detail`, it shows in the app's tooltip on hover, focus and tap.
  */
 export function BudgetPaceBadge({ pace, detail, className }: { pace: BudgetPace; detail?: string; className?: string }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const label = t(`budgets.pace.${pace}`)
+  const tone = cn('inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none', TONE[pace], className)
+  if (!detail) return <span className={tone}>{label}</span>
   return (
-    <span
-      className={cn('inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none', TONE[pace], className)}
-      title={detail}
-      aria-label={detail ? `${label}: ${detail}` : label}
-    >
-      {label}
-    </span>
+    <TooltipProvider delayDuration={0}>
+      <Tooltip open={open} onOpenChange={setOpen}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${label}: ${detail}`}
+            className={cn(tone, 'outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+            onClick={(event) => {
+              // Radix closes a tooltip on a click, and a tap is how a phone asks
+              // for it; the row underneath opens its transactions on a click.
+              event.preventDefault()
+              event.stopPropagation()
+              setOpen(true)
+            }}
+          >
+            {label}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          <span className="font-medium">{label}</span>
+          <span className="ms-2 tabular-nums">{detail}</span>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }

@@ -1632,8 +1632,7 @@
       "will_exceed": "Supererà",
       "ahead": "Sopra il ritmo",
       "on_track": "In linea",
-      "detail": "{{spent}} spesi · {{expected}} previsti a oggi",
-      "marker": "Previsto a oggi"
+      "detail": "{{spent}} spesi · {{expected}} previsti a oggi"
     }
   },
   "goals": {

@@ -280,8 +280,10 @@ describe('Budget spending in the inline editor', () => {
     const { user } = renderWithProviders(<BudgetsPage />)
     await screen.findByText('$450.00')
 
-    const badge = await budgetRow().findByText(t('budgets.pace.ahead'))
-    expect(badge).toHaveAttribute('title', t('budgets.pace.detail', { spent: '$450.00', expected: '$290.32' }))
+    const detail = t('budgets.pace.detail', { spent: '$450.00', expected: '$290.32' })
+    const badge = await budgetRow().findByRole('button', { name: `${t('budgets.pace.ahead')}: ${detail}` })
+    await user.hover(badge)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(detail)
     expect(budgetRow().getByTestId('budget-pace-marker')).toHaveStyle({ left: `${290.32 / 900 * 100}%` })
 
     await user.clear(budgetInput())

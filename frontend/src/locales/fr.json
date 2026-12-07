@@ -1632,8 +1632,7 @@
       "will_exceed": "Va dépasser",
       "ahead": "En avance sur le rythme",
       "on_track": "Dans les temps",
-      "detail": "{{spent}} dépensés · {{expected}} prévus à ce jour",
-      "marker": "Prévu à ce jour"
+      "detail": "{{spent}} dépensés · {{expected}} prévus à ce jour"
     }
   },
   "goals": {

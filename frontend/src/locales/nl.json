@@ -1628,8 +1628,7 @@
       "will_exceed": "Gaat erover",
       "ahead": "Voor op schema",
       "on_track": "Op schema",
-      "detail": "{{spent}} uitgegeven · {{expected}} verwacht tot vandaag",
-      "marker": "Verwacht tot vandaag"
+      "detail": "{{spent}} uitgegeven · {{expected}} verwacht tot vandaag"
     }
   },
   "goals": {

@@ -36,7 +36,7 @@ export function BudgetSpendingProgress({ percentage, budgetAmount, currency, cat
         {expectedPercentage != null && expectedPercentage > 0 && expectedPercentage < 100 && (
           <div
             data-testid="budget-pace-marker"
-            title={t('budgets.pace.marker')}
+            aria-hidden
             className="absolute inset-y-0 w-0.5 bg-foreground/60"
             style={{ left: `${expectedPercentage}%` }}
           />

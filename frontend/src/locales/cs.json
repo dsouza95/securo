@@ -1712,8 +1712,7 @@
       "will_exceed": "Překročí",
       "ahead": "Rychleji než tempo",
       "on_track": "V plánu",
-      "detail": "{{spent}} utraceno · {{expected}} očekáváno k dnešku",
-      "marker": "Očekáváno k dnešku"
+      "detail": "{{spent}} utraceno · {{expected}} očekáváno k dnešku"
     }
   },
   "goals": {

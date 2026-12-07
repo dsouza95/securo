@@ -1626,8 +1626,7 @@
       "will_exceed": "超過見込み",
       "ahead": "ペース超過",
       "on_track": "順調",
-      "detail": "{{spent}} 支出 · 今日までの目安 {{expected}}",
-      "marker": "今日までの目安"
+      "detail": "{{spent}} 支出 · 今日までの目安 {{expected}}"
     }
   },
   "goals": {

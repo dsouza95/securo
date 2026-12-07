@@ -1632,8 +1632,7 @@
       "will_exceed": "Vai estourar",
       "ahead": "Acima do ritmo",
       "on_track": "No ritmo",
-      "detail": "{{spent}} gastos · {{expected}} esperados até hoje",
-      "marker": "Esperado até hoje"
+      "detail": "{{spent}} gastos · {{expected}} esperados até hoje"
     }
   },
   "goals": {

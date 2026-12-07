@@ -1626,8 +1626,7 @@
       "will_exceed": "Will go over",
       "ahead": "Ahead of pace",
       "on_track": "On track",
-      "detail": "{{spent}} spent · {{expected}} expected by today",
-      "marker": "Expected by today"
+      "detail": "{{spent}} spent · {{expected}} expected by today"
     }
   },
   "goals": {
