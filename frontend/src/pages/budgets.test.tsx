@@ -65,7 +65,7 @@ function comparisonRow(categoryId: string, actual: number): BudgetVsActual {
   return {
     category_id: categoryId, category_name: categoryId, category_icon: 'x', category_color: '#000', group_id: null, group_name: null,
     budget_amount: null, actual_amount: actual, projected_amount: actual, prev_month_amount: 0, projected_prev_month_amount: 0,
-    percentage_used: null, is_recurring: false,
+    percentage_used: null, is_recurring: false, spent_to_date: actual, expected_to_date: null, pace: null,
   }
 }
 
@@ -270,6 +270,24 @@ describe('Budget spending in the inline editor', () => {
     expect(budgetRow().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
     expect(screen.getByRole('button', { name: t('common.save') })).toBeDisabled()
     expectNoBudgetWrites()
+  })
+
+  it('says a saved budget is ahead of pace, marks today on the bar, and drops it while editing', async () => {
+    mockSpending()
+    api.budgets.comparison.mockImplementation(async (month: string) => month === selectedMonth
+      ? [{ ...comparisonRow('rent', 450), budget_amount: 900, spent_to_date: 450, expected_to_date: 290.32, pace: 'ahead' }]
+      : [])
+    const { user } = renderWithProviders(<BudgetsPage />)
+    await screen.findByText('$450.00')
+
+    const badge = await budgetRow().findByText(t('budgets.pace.ahead'))
+    expect(badge).toHaveAttribute('title', t('budgets.pace.detail', { spent: '$450.00', expected: '$290.32' }))
+    expect(budgetRow().getByTestId('budget-pace-marker')).toHaveStyle({ left: `${290.32 / 900 * 100}%` })
+
+    await user.clear(budgetInput())
+    await user.type(budgetInput(), '600')
+    await user.tab()
+    expect(budgetRow().queryByText(t('budgets.pace.ahead'))).not.toBeInTheDocument()
   })
 
   it('previews a valid draft without persisting anything before Save', async () => {

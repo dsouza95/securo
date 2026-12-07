@@ -1066,6 +1066,18 @@ it('identifies each category in its spending progress bar accessible name', asyn
   expect(screen.getByRole('progressbar', { name: `${t('dashboard.spendingByCategory')}: Groceries` })).toHaveAttribute('aria-valuenow', '40')
 })
 
+it("shows whether each category's budget is on track for the month", async () => {
+  api.dashboard.spendingByCategory.mockResolvedValue([
+    { category_id: 'food', category_name: 'Food & Dining', projected_total: 600, total: 600 },
+  ])
+  api.budgets.comparison.mockResolvedValue([
+    { category_id: 'food', budget_amount: 1000, percentage_used: 60, projected_prev_month_amount: 0, spent_to_date: 600, expected_to_date: 322.58, pace: 'ahead' },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+
+  expect(await screen.findByText(t('budgets.pace.ahead'))).toBeInTheDocument()
+})
+
 it('reads the budget bar and the change from last month through the installments filter', async () => {
   // Every row: R$ 450 of a R$ 900 budget. Installments only: R$ 90 now, R$ 60 last month.
   api.dashboard.spendingByCategory.mockImplementation(async (month: string, _ids?: string[], scope?: string) => {

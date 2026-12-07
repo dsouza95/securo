@@ -1626,7 +1626,15 @@
     "copySuccess": "Orçamentos copiados: {{count}}",
     "copyNothing": "Nenhum orçamento foi copiado.",
     "copyError": "Não foi possível copiar os orçamentos.",
-    "copyEmptyHint": "Copie os orçamentos de um mês anterior para começar a partir deles."
+    "copyEmptyHint": "Copie os orçamentos de um mês anterior para começar a partir deles.",
+    "pace": {
+      "over": "Acima do orçamento",
+      "will_exceed": "Vai estourar",
+      "ahead": "Acima do ritmo",
+      "on_track": "No ritmo",
+      "detail": "{{spent}} gastos · {{expected}} esperados até hoje",
+      "marker": "Esperado até hoje"
+    }
   },
   "goals": {
     "title": "Metas",

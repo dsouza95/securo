@@ -1620,7 +1620,15 @@
     "copySuccess": "Másolt költségvetések: {{count}}",
     "copyNothing": "Nem másolódott költségvetés.",
     "copyError": "A költségvetéseket nem sikerült másolni.",
-    "copyEmptyHint": "Másold egy előző hónap költségvetéseit, hogy azokból indulj."
+    "copyEmptyHint": "Másold egy előző hónap költségvetéseit, hogy azokból indulj.",
+    "pace": {
+      "over": "Keret felett",
+      "will_exceed": "Túl fogja lépni",
+      "ahead": "Gyorsabb a tervezettnél",
+      "on_track": "Terv szerint",
+      "detail": "{{spent}} elköltve · {{expected}} várható mára",
+      "marker": "Várható mára"
+    }
   },
   "goals": {
     "title": "Célok",

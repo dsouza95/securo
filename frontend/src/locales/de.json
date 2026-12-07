@@ -1621,7 +1621,15 @@
     "copySuccess": "Budgets kopiert: {{count}}",
     "copyNothing": "Es wurden keine Budgets kopiert.",
     "copyError": "Die Budgets konnten nicht kopiert werden.",
-    "copyEmptyHint": "Kopiere die Budgets eines früheren Monats, um damit zu starten."
+    "copyEmptyHint": "Kopiere die Budgets eines früheren Monats, um damit zu starten.",
+    "pace": {
+      "over": "Über dem Budget",
+      "will_exceed": "Wird überschritten",
+      "ahead": "Über dem Tempo",
+      "on_track": "Im Plan",
+      "detail": "{{spent}} ausgegeben · {{expected}} bis heute erwartet",
+      "marker": "Bis heute erwartet"
+    }
   },
   "goals": {
     "title": "Ziele",

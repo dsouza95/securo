@@ -18,6 +18,7 @@ import { MonthPicker } from '@/components/ui/monthpicker'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/page-header'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
+import { BudgetPaceBadge } from '@/components/budget-pace'
 import { BudgetCopyDialog } from '@/components/budget-copy-dialog'
 import { TransactionDrillDown } from '@/components/transaction-drill-down'
 import { CategoryIcon } from '@/components/category-icon'
@@ -136,6 +137,16 @@ export default function BudgetsPage() {
   const spendingAvailable = noAccounts || (!spendingPending && !spendingError)
   const spendingByCategory = new Map(
     (noAccounts ? [] : spending ?? []).map((item) => [item.category_id, item.projected_total]),
+  )
+  // Where each saved budget stands for the month (ADR 0055). Not under a
+  // collection: the comparison counts every account, the spending above doesn't.
+  const { data: comparison } = useQuery({
+    queryKey: ['budgets', 'comparison', selectedMonth],
+    queryFn: () => budgetsApi.comparison(monthParam),
+    enabled: activeAccountIds === null,
+  })
+  const paceByCategory = new Map(
+    (activeAccountIds === null ? comparison ?? [] : []).map((row) => [row.category_id, row]),
   )
   const { data: budgetSeries } = useQuery({
     queryKey: ['budgets', 'series'],
@@ -367,6 +378,12 @@ export default function BudgetsPage() {
                   // No edit is persisted until the user presses Save.
                   const limit = parsedDraftFor(category.id)
                   const percentage = limit !== null && limit > 0 ? Math.round(spent / limit * 1000) / 10 : 0
+                  // The server's verdict is for the saved limit: none while editing it.
+                  const paceRow = changed ? undefined : paceByCategory.get(category.id)
+                  const pace = paceRow?.pace ?? null
+                  const expectedPercentage = paceRow?.expected_to_date != null && limit
+                    ? paceRow.expected_to_date / limit * 100
+                    : null
                   return (
                     <div key={category.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] md:grid-cols-[minmax(0,1fr)_auto_minmax(8rem,12rem)_auto_8rem] items-center gap-x-2 gap-y-2 md:gap-x-3 px-4 sm:px-5 py-2.5">
                       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
@@ -392,12 +409,22 @@ export default function BudgetsPage() {
                         <SpendHistory values={values} labels={values.map((value, index) => `${historyLabels[index]}: ${fmt(value)}`)} />
                       )}
                       <div className="col-span-3 row-start-2 min-w-0 ps-11 md:col-span-1 md:col-start-3 md:row-start-1 md:ps-0">
-                        <p className="mb-1 text-xs text-muted-foreground">
-                          {t('budgets.spending')}{' '}
-                          <span className="text-sm font-normal tabular-nums text-foreground break-words">{spendingAvailable ? fmt(spent) : '—'}</span>
+                        <p className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                          <span>
+                            {t('budgets.spending')}{' '}
+                            <span className="text-sm font-normal tabular-nums text-foreground break-words">{spendingAvailable ? fmt(spent) : '—'}</span>
+                          </span>
+                          {pace && paceRow && (
+                            <BudgetPaceBadge
+                              pace={pace}
+                              detail={paceRow.expected_to_date != null
+                                ? mask(t('budgets.pace.detail', { spent: formatCurrency(paceRow.spent_to_date, userCurrency, locale), expected: formatCurrency(paceRow.expected_to_date, userCurrency, locale) }))
+                                : undefined}
+                            />
+                          )}
                         </p>
                         {spendingAvailable && limit !== null && limit > 0 && (
-                          <BudgetSpendingProgress categoryName={category.name} percentage={percentage} budgetAmount={limit} currency={userCurrency} showBudgetLabel={false} />
+                          <BudgetSpendingProgress categoryName={category.name} percentage={percentage} budgetAmount={limit} currency={userCurrency} showBudgetLabel={false} expectedPercentage={expectedPercentage} />
                         )}
                       </div>
                       <button

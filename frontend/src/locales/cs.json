@@ -1706,7 +1706,15 @@
     "copySuccess": "Zkopírované rozpočty: {{count}}",
     "copyNothing": "Nebyly zkopírovány žádné rozpočty.",
     "copyError": "Rozpočty se nepodařilo zkopírovat.",
-    "copyEmptyHint": "Zkopírujte rozpočty z předchozího měsíce, abyste z nich začali."
+    "copyEmptyHint": "Zkopírujte rozpočty z předchozího měsíce, abyste z nich začali.",
+    "pace": {
+      "over": "Nad rozpočtem",
+      "will_exceed": "Překročí",
+      "ahead": "Rychleji než tempo",
+      "on_track": "V plánu",
+      "detail": "{{spent}} utraceno · {{expected}} očekáváno k dnešku",
+      "marker": "Očekáváno k dnešku"
+    }
   },
   "goals": {
     "title": "Cíle",
