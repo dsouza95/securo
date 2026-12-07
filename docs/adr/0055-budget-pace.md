@@ -20,7 +20,7 @@ A budget bar compares the month's spending with its limit. Half a budget used on
   - `ahead`: spent more than `PACE_TOLERANCE` (110%) of a steady pace, so one purchase early in the month doesn't flag a budget on its own.
   - `on_track`: none of those.
 - **Only a month that has started has a pace.** A month that has ended is `over` or `on_track`; one that hasn't started has none.
-- **On screen**, a badge beside the category (`frontend/src/components/budget-pace.tsx`) and a tick on the bar where a steady pace would be today (`frontend/src/components/budget-spending-progress.tsx`). The badge's tooltip is three short rows in whole units: spent, expected today, at this pace.
+- **On screen**, a badge beside the category (`frontend/src/components/budget-pace.tsx`) and a tick on the bar where a steady pace would be today (`frontend/src/components/budget-spending-progress.tsx`). The badge's tooltip is three short rows in whole units: spent, budget to date (the expected-to-date figure, named after the budget so it reads without context), at this pace.
   - The Budgets page shows it for saved limits, not while one is being edited.
   - It's hidden under a collection, because the verdict counts every account.
   - On the dashboard it's hidden under the installments filter (ADR 0054), because the verdict counts every row.

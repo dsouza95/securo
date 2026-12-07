@@ -1627,7 +1627,7 @@
       "ahead": "ペース超過",
       "on_track": "順調",
       "spent": "支出",
-      "expected": "今日の目安",
+      "expected": "今日までの予算",
       "atPace": "このペースで"
     }
   },
