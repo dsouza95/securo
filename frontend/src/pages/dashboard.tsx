@@ -46,6 +46,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/page-header'
 import { PageRefreshButton } from '@/components/page-refresh-button'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
+import { BudgetPaceBadge } from '@/components/budget-pace'
 import { CategoryIcon } from '@/components/category-icon'
 import { CategorySplitBadge, TransactionCategoryIcon } from '@/components/category-lines-display'
 import { isSplitByCategory, projectedSplitSource } from '@/lib/category-lines'
@@ -63,7 +64,7 @@ import { WorkspaceContext } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import type { Rule, Transaction } from '@/types'
-import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
+import { formatCompactCurrency, formatCurrency, formatWholeCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { readCalendarDateBasis } from '@/lib/transaction-calendar'
 import { listDate } from '@/lib/list-date'
@@ -769,6 +770,11 @@ export default function DashboardPage() {
               ? Math.round((actual / Number(budget.budget_amount)) * 1000) / 10
               : null
             : budget?.percentage_used ?? null,
+          // Pace (ADR 0055) counts every row, so it stays off under the filter.
+          pace: filtered ? null : budget?.pace ?? null,
+          spent_to_date: budget?.spent_to_date ?? 0,
+          expected_to_date: filtered ? null : budget?.expected_to_date ?? null,
+          month_end_at_pace: filtered ? null : budget?.month_end_at_pace ?? null,
           momPct,
         }
       })
@@ -1274,7 +1280,21 @@ export default function DashboardPage() {
                         <CategoryIcon icon={item.category_icon} color={item.category_color} size="lg" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-sm font-semibold text-foreground truncate">{item.category_name}</span>
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className="text-sm font-semibold text-foreground truncate">{item.category_name}</span>
+                              {hasBudget && item.pace && (
+                                <BudgetPaceBadge
+                                  pace={item.pace}
+                                  figures={item.expected_to_date != null
+                                    ? {
+                                        spent: mask(formatWholeCurrency(item.spent_to_date, userCurrency, locale)),
+                                        expected: mask(formatWholeCurrency(item.expected_to_date, userCurrency, locale)),
+                                        atPace: item.month_end_at_pace != null ? mask(formatWholeCurrency(item.month_end_at_pace, userCurrency, locale)) : null,
+                                      }
+                                    : undefined}
+                                />
+                              )}
+                            </span>
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="text-sm font-bold tabular-nums text-foreground">{mask(formatCurrency(item.actual, userCurrency, locale))}</span>
                               {item.momPct !== null && (
@@ -1286,7 +1306,7 @@ export default function DashboardPage() {
                             </div>
                           </div>
                           {hasBudget && (
-                            <BudgetSpendingProgress categoryName={item.category_name} percentage={pct!} budgetAmount={item.budget_amount!} currency={userCurrency} />
+                            <BudgetSpendingProgress categoryName={item.category_name} percentage={pct!} budgetAmount={item.budget_amount!} currency={userCurrency} expectedPercentage={item.expected_to_date != null ? item.expected_to_date / item.budget_amount! * 100 : null} />
                           )}
                         </div>
                       </div>

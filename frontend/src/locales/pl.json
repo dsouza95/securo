@@ -1675,7 +1675,16 @@
     "copySuccess": "Skopiowano budżety: {{count}}",
     "copyNothing": "Nie skopiowano żadnych budżetów.",
     "copyError": "Nie udało się skopiować budżetów.",
-    "copyEmptyHint": "Skopiuj budżety z poprzedniego miesiąca, aby od nich zacząć."
+    "copyEmptyHint": "Skopiuj budżety z poprzedniego miesiąca, aby od nich zacząć.",
+    "pace": {
+      "over": "Ponad budżet",
+      "will_exceed": "Przekroczy",
+      "ahead": "Szybciej niż tempo",
+      "on_track": "Zgodnie z planem",
+      "spent": "Wydano",
+      "expected": "Budżet do dziś",
+      "atPace": "W tym tempie"
+    }
   },
   "goals": {
     "title": "Cele",

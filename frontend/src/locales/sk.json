@@ -1690,7 +1690,16 @@
     "copySuccess": "Skopírované rozpočty: {{count}}",
     "copyNothing": "Neboli skopírované žiadne rozpočty.",
     "copyError": "Rozpočty sa nepodarilo skopírovať.",
-    "copyEmptyHint": "Skopírujte rozpočty z predchádzajúceho mesiaca, aby ste z nich začali."
+    "copyEmptyHint": "Skopírujte rozpočty z predchádzajúceho mesiaca, aby ste z nich začali.",
+    "pace": {
+      "over": "Nad rozpočtom",
+      "will_exceed": "Prekročí",
+      "ahead": "Rýchlejšie ako tempo",
+      "on_track": "Podľa plánu",
+      "spent": "Minuté",
+      "expected": "Rozpočet k dnešku",
+      "atPace": "Týmto tempom"
+    }
   },
   "goals": {
     "title": "Ciele",

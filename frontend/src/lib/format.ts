@@ -240,6 +240,22 @@ export function formatCurrency(
  * minus sign. Compact notation keeps the tick inside its width at any
  * magnitude, and the tooltip still carries the exact amount.
  */
+/** A currency amount in whole units ("R$ 2.126"), for figures that are estimates anyway. */
+export function formatWholeCurrency(
+  value: number | null | undefined,
+  currency = 'USD',
+  locale = 'en-US',
+): string {
+  if (value == null) return '\u2014'
+  let formatter: Intl.NumberFormat
+  try {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 })
+  } catch {
+    formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 })
+  }
+  return ltrAmount(formatter.format(Math.round(value) === 0 ? 0 : value))
+}
+
 export function formatCompactCurrency(
   value: number | null | undefined,
   currency = 'USD',

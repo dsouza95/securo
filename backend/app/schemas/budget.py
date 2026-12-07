@@ -1,7 +1,7 @@
 import uuid
 from datetime import date as _Date
 from decimal import Decimal
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic_core import PydanticCustomError
@@ -86,6 +86,12 @@ class BudgetRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+#: Where a budget stands (ADR 0055): already over it; not yet, but what is
+#: known to come this month takes it over; spending faster than a steady pace
+#: through the month; or none of those.
+BudgetPace = Literal["over", "will_exceed", "ahead", "on_track"]
+
+
 class BudgetVsActual(BaseModel):
     category_id: uuid.UUID
     category_name: str
@@ -100,6 +106,14 @@ class BudgetVsActual(BaseModel):
     projected_prev_month_amount: Decimal = Decimal("0")
     percentage_used: Optional[float] = None
     is_recurring: bool = False
+    # Pace (ADR 0055): what was spent up to today, posted or pending; how much
+    # of the budget a steady pace would have used by today; and the verdict.
+    spent_to_date: Decimal = Decimal("0")
+    expected_to_date: Optional[Decimal] = None
+    # Where the month ends if spending keeps the pace it has had so far; only
+    # while the month is under way.
+    month_end_at_pace: Optional[Decimal] = None
+    pace: Optional[BudgetPace] = None
 
 
 class BudgetSuggestion(BaseModel):

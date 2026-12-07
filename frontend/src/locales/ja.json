@@ -1620,7 +1620,16 @@
     "copySuccess": "コピーした予算: {{count}}",
     "copyNothing": "コピーされた予算はありません。",
     "copyError": "予算をコピーできませんでした。",
-    "copyEmptyHint": "前の月の予算をコピーして、そこから始めましょう。"
+    "copyEmptyHint": "前の月の予算をコピーして、そこから始めましょう。",
+    "pace": {
+      "over": "予算超過",
+      "will_exceed": "超過見込み",
+      "ahead": "ペース超過",
+      "on_track": "順調",
+      "spent": "支出",
+      "expected": "今日までの予算",
+      "atPace": "このペースで"
+    }
   },
   "goals": {
     "title": "目標",

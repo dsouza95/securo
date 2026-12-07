@@ -1622,7 +1622,16 @@
     "copySuccess": "Budgetten gekopieerd: {{count}}",
     "copyNothing": "Er zijn geen budgetten gekopieerd.",
     "copyError": "De budgetten konden niet worden gekopieerd.",
-    "copyEmptyHint": "Kopieer de budgetten van een vorige maand om ermee te beginnen."
+    "copyEmptyHint": "Kopieer de budgetten van een vorige maand om ermee te beginnen.",
+    "pace": {
+      "over": "Boven budget",
+      "will_exceed": "Gaat erover",
+      "ahead": "Voor op schema",
+      "on_track": "Op schema",
+      "spent": "Uitgegeven",
+      "expected": "Budget tot nu",
+      "atPace": "In dit tempo"
+    }
   },
   "goals": {
     "title": "Doelen",

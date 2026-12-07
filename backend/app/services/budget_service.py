@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
@@ -17,6 +17,7 @@ from app.schemas.budget import (
     MAX_BUDGET_AMOUNT,
     BudgetBatchCreate,
     BudgetCreate,
+    BudgetPace,
     BudgetRead,
     BudgetSuggestion,
     BudgetSuggestionResponse,
@@ -31,6 +32,7 @@ from app.services._query_filters import (
     line_primary_or_amount,
     owner_split_offset_by_category,
     reporting_date_col,
+    reporting_date_value,
     user_pnl_parts,
     with_category_lines,
 )
@@ -319,6 +321,57 @@ async def delete_budget(
     return True
 
 
+#: Spending this far above a steady pace counts as ahead of it: a single
+#: purchase early in the month shouldn't flag a budget on its own.
+PACE_TOLERANCE = Decimal("1.10")
+
+
+def budget_pace(
+    budget: Optional[Decimal],
+    spent_to_date: Decimal,
+    projected: Decimal,
+    month_start: date,
+    today: date,
+) -> tuple[Optional[BudgetPace], Optional[Decimal]]:
+    """Where a budget stands, and what a steady pace would have spent by today.
+
+    Over: spent more than the budget. Will exceed: not yet, but the month's
+    projection (pending charges, recurring items) goes over it. Ahead: spent
+    more than `PACE_TOLERANCE` times a steady share of the budget for the days
+    gone by, today included. Otherwise on track. A month that hasn't started
+    has no pace; one that has ended is over or on track.
+    """
+    if budget is None or budget <= 0 or today < month_start:
+        return None, None
+    month_end = (month_start + timedelta(days=32)).replace(day=1)
+    if today >= month_end:
+        return ("over" if spent_to_date > budget else "on_track"), budget
+    days = (month_end - month_start).days
+    elapsed = (today - month_start).days + 1
+    expected = (budget * elapsed / days).quantize(Decimal("0.01"))
+    if spent_to_date > budget:
+        return "over", expected
+    if projected > budget:
+        return "will_exceed", expected
+    if spent_to_date > expected * PACE_TOLERANCE:
+        return "ahead", expected
+    return "on_track", expected
+
+
+def month_end_at_pace(spent_to_date: Decimal, month_start: date, today: date) -> Optional[Decimal]:
+    """What the month ends at if spending keeps going as it has so far (ADR 0055).
+
+    Only while the month is under way: before it there is no pace, and once it
+    has ended this would only repeat what was spent.
+    """
+    month_end = (month_start + timedelta(days=32)).replace(day=1)
+    if not month_start <= today < month_end:
+        return None
+    days = (month_end - month_start).days
+    elapsed = (today - month_start).days + 1
+    return (spent_to_date * days / elapsed).quantize(Decimal("0.01"))
+
+
 async def get_budget_vs_actual(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -429,6 +482,9 @@ async def get_budget_vs_actual(
         spending_map[cat_id] = spending_map.get(cat_id, Decimal("0")) + Decimal(str(total))
 
     projected_spending_map = dict(spending_map)
+    # Pace (ADR 0055): posted spending plus pending charges dated up to today.
+    today = app_today()
+    to_date_map = dict(spending_map)
 
     # Add projected recurring transactions for this month (converted to primary currency)
     projections = await _get_recurring_projections(
@@ -467,9 +523,12 @@ async def get_budget_vs_actual(
                 session, Decimal(str(abs(tx.amount))), tx.currency, primary_currency,
             )
         converted *= forecast_fractions.get(tx.id, 1)
+        already_spent = reporting_date_value(tx, accounting_mode) <= today
         for part_category_id, _, ratio in parts:
             cat_id = str(part_category_id)
             projected_spending_map[cat_id] = projected_spending_map.get(cat_id, Decimal("0")) + converted * ratio
+            if already_spent:
+                to_date_map[cat_id] = to_date_map.get(cat_id, Decimal("0")) + converted * ratio
     # A negative owner share can pull a category below zero; like posted
     # spending, a category that ends up nonpositive drops out.
     for cat_id, total in list(projected_spending_map.items()):
@@ -610,6 +669,9 @@ async def get_budget_vs_actual(
         percentage = None
         if budget_amount and budget_amount > 0:
             percentage = round(float(projected / budget_amount * 100), 1)
+        spent_to_date = max(to_date_map.get(cat_id, Decimal("0")), Decimal("0"))
+        pace, expected_to_date = budget_pace(budget_amount, spent_to_date, projected, month_start, today)
+        at_pace = month_end_at_pace(spent_to_date, month_start, today) if pace else None
 
         comparisons.append(BudgetVsActual(
             category_id=category.id,
@@ -625,6 +687,10 @@ async def get_budget_vs_actual(
             projected_prev_month_amount=projected_prev,
             percentage_used=percentage,
             is_recurring=is_recurring,
+            spent_to_date=spent_to_date,
+            expected_to_date=expected_to_date,
+            month_end_at_pace=at_pace,
+            pace=pace,
         ))
 
     return sorted(comparisons, key=lambda x: float(x.actual_amount), reverse=True)

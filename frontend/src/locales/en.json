@@ -1620,7 +1620,16 @@
     "copySuccess": "Budgets copied: {{count}}",
     "copyNothing": "No budgets were copied.",
     "copyError": "Could not copy the budgets.",
-    "copyEmptyHint": "Copy a previous month's budgets to start from them."
+    "copyEmptyHint": "Copy a previous month's budgets to start from them.",
+    "pace": {
+      "over": "Over budget",
+      "will_exceed": "Will go over",
+      "ahead": "Ahead of pace",
+      "on_track": "On track",
+      "spent": "Spent",
+      "expected": "Budget to date",
+      "atPace": "At this pace"
+    }
   },
   "goals": {
     "title": "Goals",

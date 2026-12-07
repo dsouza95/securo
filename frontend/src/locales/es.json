@@ -1626,7 +1626,16 @@
     "copySuccess": "Presupuestos copiados: {{count}}",
     "copyNothing": "No se copió ningún presupuesto.",
     "copyError": "No se pudieron copiar los presupuestos.",
-    "copyEmptyHint": "Copia los presupuestos de un mes anterior para empezar a partir de ellos."
+    "copyEmptyHint": "Copia los presupuestos de un mes anterior para empezar a partir de ellos.",
+    "pace": {
+      "over": "Por encima del presupuesto",
+      "will_exceed": "Se va a pasar",
+      "ahead": "Por delante del ritmo",
+      "on_track": "En ritmo",
+      "spent": "Gastado",
+      "expected": "Presupuesto a la fecha",
+      "atPace": "A este ritmo"
+    }
   },
   "goals": {
     "title": "Objetivos",

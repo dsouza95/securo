@@ -1618,7 +1618,17 @@ export interface BudgetVsActual {
   projected_prev_month_amount: number
   percentage_used: number | null
   is_recurring: boolean
+  /** Posted and pending spending dated up to today (ADR 0055). */
+  spent_to_date: number
+  /** What a steady pace through the month would have spent by today. */
+  expected_to_date: number | null
+  /** Where the month ends if spending keeps its pace so far; only while the month is under way. */
+  month_end_at_pace: number | null
+  pace: BudgetPace | null
 }
+
+/** Where a budget stands for the month (ADR 0055). */
+export type BudgetPace = 'over' | 'will_exceed' | 'ahead' | 'on_track'
 
 export interface BudgetSuggestion {
   category_id: string
