@@ -65,7 +65,7 @@ function comparisonRow(categoryId: string, actual: number): BudgetVsActual {
   return {
     category_id: categoryId, category_name: categoryId, category_icon: 'x', category_color: '#000', group_id: null, group_name: null,
     budget_amount: null, actual_amount: actual, projected_amount: actual, prev_month_amount: 0, projected_prev_month_amount: 0,
-    percentage_used: null, is_recurring: false, spent_to_date: actual, expected_to_date: null, pace: null,
+    percentage_used: null, is_recurring: false, spent_to_date: actual, expected_to_date: null, month_end_at_pace: null, pace: null,
   }
 }
 
@@ -275,15 +275,20 @@ describe('Budget spending in the inline editor', () => {
   it('says a saved budget is ahead of pace, marks today on the bar, and drops it while editing', async () => {
     mockSpending()
     api.budgets.comparison.mockImplementation(async (month: string) => month === selectedMonth
-      ? [{ ...comparisonRow('rent', 450), budget_amount: 900, spent_to_date: 450, expected_to_date: 290.32, pace: 'ahead' }]
+      ? [{ ...comparisonRow('rent', 450), budget_amount: 900, spent_to_date: 450, expected_to_date: 290.32, month_end_at_pace: 1395, pace: 'ahead' }]
       : [])
     const { user } = renderWithProviders(<BudgetsPage />)
     await screen.findByText('$450.00')
 
-    const detail = t('budgets.pace.detail', { spent: '$450.00', expected: '$290.32' })
-    const badge = await budgetRow().findByRole('button', { name: `${t('budgets.pace.ahead')}: ${detail}` })
+    const badge = await budgetRow().findByRole('button', {
+      name: `${t('budgets.pace.ahead')}: ${t('budgets.pace.spent')} $450, ${t('budgets.pace.expected')} $290, ${t('budgets.pace.atPace')} $1,395`,
+    })
     await user.hover(badge)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(detail)
+    const tooltip = await screen.findByRole('tooltip')
+    // Three short rows, in whole units.
+    expect(tooltip).toHaveTextContent(`${t('budgets.pace.spent')}$450`)
+    expect(tooltip).toHaveTextContent(`${t('budgets.pace.expected')}$290`)
+    expect(tooltip).toHaveTextContent(`${t('budgets.pace.atPace')}$1,395`)
     expect(budgetRow().getByTestId('budget-pace-marker')).toHaveStyle({ left: `${290.32 / 900 * 100}%` })
 
     await user.clear(budgetInput())

@@ -110,6 +110,9 @@ class BudgetVsActual(BaseModel):
     # of the budget a steady pace would have used by today; and the verdict.
     spent_to_date: Decimal = Decimal("0")
     expected_to_date: Optional[Decimal] = None
+    # Where the month ends if spending keeps the pace it has had so far; only
+    # while the month is under way.
+    month_end_at_pace: Optional[Decimal] = None
     pace: Optional[BudgetPace] = None
 
 

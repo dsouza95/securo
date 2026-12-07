@@ -1641,7 +1641,9 @@
       "will_exceed": "צפויה חריגה",
       "ahead": "מעל הקצב",
       "on_track": "בקצב",
-      "detail": "{{spent}} הוצאו · {{expected}} צפוי עד היום"
+      "spent": "הוצאה",
+      "expected": "צפוי להיום",
+      "atPace": "בקצב הזה"
     }
   },
   "goals": {

@@ -64,7 +64,7 @@ import { WorkspaceContext } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import type { Rule, Transaction } from '@/types'
-import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
+import { formatCompactCurrency, formatCurrency, formatWholeCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { readCalendarDateBasis } from '@/lib/transaction-calendar'
 import { listDate } from '@/lib/list-date'
@@ -774,6 +774,7 @@ export default function DashboardPage() {
           pace: filtered ? null : budget?.pace ?? null,
           spent_to_date: budget?.spent_to_date ?? 0,
           expected_to_date: filtered ? null : budget?.expected_to_date ?? null,
+          month_end_at_pace: filtered ? null : budget?.month_end_at_pace ?? null,
           momPct,
         }
       })
@@ -1284,8 +1285,12 @@ export default function DashboardPage() {
                               {hasBudget && item.pace && (
                                 <BudgetPaceBadge
                                   pace={item.pace}
-                                  detail={item.expected_to_date != null
-                                    ? mask(t('budgets.pace.detail', { spent: formatCurrency(item.spent_to_date, userCurrency, locale), expected: formatCurrency(item.expected_to_date, userCurrency, locale) }))
+                                  figures={item.expected_to_date != null
+                                    ? {
+                                        spent: mask(formatWholeCurrency(item.spent_to_date, userCurrency, locale)),
+                                        expected: mask(formatWholeCurrency(item.expected_to_date, userCurrency, locale)),
+                                        atPace: item.month_end_at_pace != null ? mask(formatWholeCurrency(item.month_end_at_pace, userCurrency, locale)) : null,
+                                      }
                                     : undefined}
                                 />
                               )}

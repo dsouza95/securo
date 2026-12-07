@@ -1071,15 +1071,19 @@ it("shows whether each category's budget is on track for the month", async () =>
     { category_id: 'food', category_name: 'Food & Dining', projected_total: 600, total: 600 },
   ])
   api.budgets.comparison.mockResolvedValue([
-    { category_id: 'food', budget_amount: 1000, percentage_used: 60, projected_prev_month_amount: 0, spent_to_date: 600, expected_to_date: 322.58, pace: 'ahead' },
+    { category_id: 'food', budget_amount: 1000, percentage_used: 60, projected_prev_month_amount: 0, spent_to_date: 600, expected_to_date: 322.58, month_end_at_pace: null, pace: 'ahead' },
   ])
   const { user } = renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
 
-  const detail = t('budgets.pace.detail', { spent: '$600.00', expected: '$322.58' })
-  const badge = await screen.findByRole('button', { name: `${t('budgets.pace.ahead')}: ${detail}` })
-  // A tap shows the numbers without opening the category's transactions.
+  const badge = await screen.findByRole('button', {
+    name: `${t('budgets.pace.ahead')}: ${t('budgets.pace.spent')} $600, ${t('budgets.pace.expected')} $323`,
+  })
+  // A tap shows the numbers without opening the category's transactions. A
+  // month that's over has no "at this pace" row.
   await user.pointer({ keys: '[TouchA]', target: badge })
-  expect(await screen.findByRole('tooltip')).toHaveTextContent(detail)
+  const tooltip = await screen.findByRole('tooltip')
+  expect(tooltip).toHaveTextContent(`${t('budgets.pace.expected')}$323`)
+  expect(tooltip).not.toHaveTextContent(t('budgets.pace.atPace'))
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 })
 

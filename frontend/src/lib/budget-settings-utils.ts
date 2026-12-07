@@ -3,7 +3,7 @@ import type { BudgetVsActual } from '@/types'
 import { parseAmountInput } from '@/lib/format'
 
 type DecimalAmount = number | string
-type BudgetVsActualApiRow = Omit<BudgetVsActual, 'budget_amount' | 'actual_amount' | 'projected_amount' | 'prev_month_amount' | 'projected_prev_month_amount' | 'percentage_used' | 'spent_to_date' | 'expected_to_date' | 'pace'> & {
+type BudgetVsActualApiRow = Omit<BudgetVsActual, 'budget_amount' | 'actual_amount' | 'projected_amount' | 'prev_month_amount' | 'projected_prev_month_amount' | 'percentage_used' | 'spent_to_date' | 'expected_to_date' | 'month_end_at_pace' | 'pace'> & {
   budget_amount: DecimalAmount | null
   actual_amount: DecimalAmount
   projected_amount: DecimalAmount
@@ -13,6 +13,7 @@ type BudgetVsActualApiRow = Omit<BudgetVsActual, 'budget_amount' | 'actual_amoun
   // Older servers don't send the pace fields (ADR 0055).
   spent_to_date?: DecimalAmount
   expected_to_date?: DecimalAmount | null
+  month_end_at_pace?: DecimalAmount | null
   pace?: BudgetVsActual['pace']
 }
 
@@ -27,6 +28,7 @@ export function normalizeBudgetComparisonRows(rows: BudgetVsActualApiRow[]): Bud
     percentage_used: row.percentage_used === null ? null : Number(row.percentage_used),
     spent_to_date: Number(row.spent_to_date ?? 0),
     expected_to_date: row.expected_to_date === null || row.expected_to_date === undefined ? null : Number(row.expected_to_date),
+    month_end_at_pace: row.month_end_at_pace === null || row.month_end_at_pace === undefined ? null : Number(row.month_end_at_pace),
     pace: row.pace ?? null,
   }))
 }

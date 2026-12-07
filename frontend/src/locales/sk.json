@@ -1696,7 +1696,9 @@
       "will_exceed": "Prekročí",
       "ahead": "Rýchlejšie ako tempo",
       "on_track": "Podľa plánu",
-      "detail": "{{spent}} minuté · {{expected}} očakávané k dnešku"
+      "spent": "Minuté",
+      "expected": "Očakávané dnes",
+      "atPace": "Týmto tempom"
     }
   },
   "goals": {

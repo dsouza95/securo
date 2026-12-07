@@ -18,7 +18,8 @@ from mcp_server.tools._helpers import num, parse_date, resolve_workspace_id
         "actual spending, and the variance. Defaults to the current month. "
         "`pace` says where a budget stands: over, will_exceed (what is known to "
         "come this month takes it over), ahead (spending faster than a steady "
-        "pace; compare spent_to_date with expected_to_date) or on_track."
+        "pace; compare spent_to_date with expected_to_date) or on_track. "
+        "month_end_at_pace is where the month ends if spending keeps its pace so far."
     ),
     parameters={
         "type": "object",
@@ -51,6 +52,7 @@ async def get_budget_vs_actual(
             "currency": d.get("currency"),
             "spent_to_date": num(d.get("spent_to_date")),
             "expected_to_date": num(d.get("expected_to_date")),
+            "month_end_at_pace": num(d.get("month_end_at_pace")),
             "pace": d.get("pace"),
         })
     return {"month": target.isoformat(), "items": items, "total": len(items)}

@@ -1627,7 +1627,9 @@
       "will_exceed": "Wird überschritten",
       "ahead": "Über dem Tempo",
       "on_track": "Im Plan",
-      "detail": "{{spent}} ausgegeben · {{expected}} bis heute erwartet"
+      "spent": "Ausgegeben",
+      "expected": "Erwartet heute",
+      "atPace": "In diesem Tempo"
     }
   },
   "goals": {

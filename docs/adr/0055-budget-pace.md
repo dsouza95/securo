@@ -13,13 +13,14 @@ A budget bar compares the month's spending with its limit. Half a budget used on
 - **One verdict per budget, computed on the server.** `budget_pace` in `backend/app/services/budget_service.py` is a pure function; `get_budget_vs_actual` adds `spent_to_date`, `expected_to_date` and `pace` to each row, so the Budgets page, the dashboard and the MCP tool `get_budget_vs_actual` say the same thing.
 - **Spent to date** is posted spending plus pending charges dated up to today: a card purchase is spent the day it is made, not when it posts.
 - **Expected to date** is a steady pace: the budget times the days gone by, today included, over the days in the month.
+- **At this pace** (`month_end_at_pace`): what the month ends at if spending keeps the pace it has had so far, spent to date × days in the month ÷ days gone by. Only while the month is under way.
 - **The verdict**, first that applies:
   - `over`: spent more than the budget.
   - `will_exceed`: not yet, but the month's projection (pending charges, recurring items) goes over it.
   - `ahead`: spent more than `PACE_TOLERANCE` (110%) of a steady pace, so one purchase early in the month doesn't flag a budget on its own.
   - `on_track`: none of those.
 - **Only a month that has started has a pace.** A month that has ended is `over` or `on_track`; one that hasn't started has none.
-- **On screen**, a badge beside the category (`frontend/src/components/budget-pace.tsx`) and a tick on the bar where a steady pace would be today (`frontend/src/components/budget-spending-progress.tsx`).
+- **On screen**, a badge beside the category (`frontend/src/components/budget-pace.tsx`) and a tick on the bar where a steady pace would be today (`frontend/src/components/budget-spending-progress.tsx`). The badge's tooltip is three short rows in whole units: spent, expected today, at this pace.
   - The Budgets page shows it for saved limits, not while one is being edited.
   - It's hidden under a collection, because the verdict counts every account.
   - On the dashboard it's hidden under the installments filter (ADR 0054), because the verdict counts every row.

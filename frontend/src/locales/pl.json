@@ -1681,7 +1681,9 @@
       "will_exceed": "Przekroczy",
       "ahead": "Szybciej niż tempo",
       "on_track": "Zgodnie z planem",
-      "detail": "{{spent}} wydano · {{expected}} oczekiwano do dziś"
+      "spent": "Wydano",
+      "expected": "Oczekiwano dziś",
+      "atPace": "W tym tempie"
     }
   },
   "goals": {

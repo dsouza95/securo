@@ -32,7 +32,7 @@ import { useEffectiveTimezone } from '@/hooks/use-timezone'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import { budgetDisplayAmount, parseBudgetDraft, planBudgetChange, type BudgetOperation } from '@/lib/budget-settings-utils'
 import { todayInTimezone } from '@/lib/date-utils'
-import { formatAmountInput, formatCurrency } from '@/lib/format'
+import { formatAmountInput, formatCurrency, formatWholeCurrency } from '@/lib/format'
 import type { BudgetSuggestion, Category } from '@/types'
 
 /** Months of history shown per category; suggestion amounts come from the backend average. */
@@ -417,8 +417,12 @@ export default function BudgetsPage() {
                           {pace && paceRow && (
                             <BudgetPaceBadge
                               pace={pace}
-                              detail={paceRow.expected_to_date != null
-                                ? mask(t('budgets.pace.detail', { spent: formatCurrency(paceRow.spent_to_date, userCurrency, locale), expected: formatCurrency(paceRow.expected_to_date, userCurrency, locale) }))
+                              figures={paceRow.expected_to_date != null
+                                ? {
+                                    spent: mask(formatWholeCurrency(paceRow.spent_to_date, userCurrency, locale)),
+                                    expected: mask(formatWholeCurrency(paceRow.expected_to_date, userCurrency, locale)),
+                                    atPace: paceRow.month_end_at_pace != null ? mask(formatWholeCurrency(paceRow.month_end_at_pace, userCurrency, locale)) : null,
+                                  }
                                 : undefined}
                             />
                           )}

@@ -1632,7 +1632,9 @@
       "will_exceed": "Se va a pasar",
       "ahead": "Por delante del ritmo",
       "on_track": "En ritmo",
-      "detail": "{{spent}} gastado · {{expected}} esperado hasta hoy"
+      "spent": "Gastado",
+      "expected": "Esperado hoy",
+      "atPace": "A este ritmo"
     }
   },
   "goals": {

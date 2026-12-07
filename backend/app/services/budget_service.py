@@ -358,6 +358,20 @@ def budget_pace(
     return "on_track", expected
 
 
+def month_end_at_pace(spent_to_date: Decimal, month_start: date, today: date) -> Optional[Decimal]:
+    """What the month ends at if spending keeps going as it has so far (ADR 0055).
+
+    Only while the month is under way: before it there is no pace, and once it
+    has ended this would only repeat what was spent.
+    """
+    month_end = (month_start + timedelta(days=32)).replace(day=1)
+    if not month_start <= today < month_end:
+        return None
+    days = (month_end - month_start).days
+    elapsed = (today - month_start).days + 1
+    return (spent_to_date * days / elapsed).quantize(Decimal("0.01"))
+
+
 async def get_budget_vs_actual(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -657,6 +671,7 @@ async def get_budget_vs_actual(
             percentage = round(float(projected / budget_amount * 100), 1)
         spent_to_date = max(to_date_map.get(cat_id, Decimal("0")), Decimal("0"))
         pace, expected_to_date = budget_pace(budget_amount, spent_to_date, projected, month_start, today)
+        at_pace = month_end_at_pace(spent_to_date, month_start, today) if pace else None
 
         comparisons.append(BudgetVsActual(
             category_id=category.id,
@@ -674,6 +689,7 @@ async def get_budget_vs_actual(
             is_recurring=is_recurring,
             spent_to_date=spent_to_date,
             expected_to_date=expected_to_date,
+            month_end_at_pace=at_pace,
             pace=pace,
         ))
 

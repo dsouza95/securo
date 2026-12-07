@@ -1626,7 +1626,9 @@
       "will_exceed": "Túl fogja lépni",
       "ahead": "Gyorsabb a tervezettnél",
       "on_track": "Terv szerint",
-      "detail": "{{spent}} elköltve · {{expected}} várható mára"
+      "spent": "Elköltve",
+      "expected": "Mára várható",
+      "atPace": "Ebben a tempóban"
     }
   },
   "goals": {

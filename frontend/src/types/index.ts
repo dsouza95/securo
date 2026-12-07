@@ -1622,6 +1622,8 @@ export interface BudgetVsActual {
   spent_to_date: number
   /** What a steady pace through the month would have spent by today. */
   expected_to_date: number | null
+  /** Where the month ends if spending keeps its pace so far; only while the month is under way. */
+  month_end_at_pace: number | null
   pace: BudgetPace | null
 }
 

@@ -7,7 +7,7 @@ import pytest
 from app.core.app_clock import app_today
 from app.models.budget import Budget
 from app.models.transaction import Transaction
-from app.services.budget_service import budget_pace
+from app.services.budget_service import budget_pace, month_end_at_pace
 
 DEC = date(2026, 12, 1)
 D = Decimal
@@ -52,6 +52,17 @@ def test_the_last_day_expects_the_whole_budget():
     assert budget_pace(D("1000"), D("990"), D("990"), DEC, date(2026, 12, 31)) == ("on_track", D("1000.00"))
 
 
+def test_the_month_end_at_the_current_pace():
+    # R$ 480 in 7 days of a 31-day month: R$ 2.125,71 by its end.
+    assert month_end_at_pace(D("480"), DEC, date(2026, 12, 7)) == D("2125.71")
+    assert month_end_at_pace(D("480"), DEC, date(2026, 12, 31)) == D("480.00")
+
+
+def test_no_month_end_at_pace_outside_the_month():
+    assert month_end_at_pace(D("480"), DEC, date(2026, 11, 30)) is None
+    assert month_end_at_pace(D("480"), DEC, date(2027, 1, 1)) is None
+
+
 @pytest.mark.asyncio
 async def test_the_comparison_says_where_each_budget_stands(
     client, auth_headers, session, test_user, test_workspace, test_account, test_categories,
@@ -80,3 +91,4 @@ async def test_the_comparison_says_where_each_budget_stands(
     assert D(row["spent_to_date"]) == D("110.00")
     assert row["pace"] == "over"
     assert row["expected_to_date"] is not None
+    assert row["month_end_at_pace"] is not None
