@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { ArchiveX, CalendarX2, Flag, HandCoins, Link2, PiggyBank, ReceiptText, Unplug, Users, type LucideIcon } from 'lucide-react'
 import { forwardArrow } from '@/lib/format'
-import type { AppNotification, AppNotificationKind } from '@/types'
+import type { AppNotification, AppNotificationKind, BudgetAlertItem } from '@/types'
 
 export const NOTIFICATION_ICONS: Record<AppNotificationKind, LucideIcon> = {
   connection_error: Unplug,
@@ -46,15 +46,24 @@ export function describeNotification(
         detail: t('notifications.recurring.detail', { date: date(item.data.date) }),
       }
     case 'budget_threshold': {
-      const percent = Math.floor((Number(item.data.actual) / Number(item.data.budget)) * 100)
+      const { data } = item
+      const budgets = 'budgets' in data ? data.budgets : [data]
+      const percent = (budget: BudgetAlertItem) => Math.floor((Number(budget.actual) / Number(budget.budget)) * 100)
+      if (budgets.length > 1) {
+        return {
+          title: t('notifications.budget.several', { number: budgets.length }),
+          detail: budgets.map((budget) => `${budget.name} ${percent(budget)}%`).join(' · '),
+        }
+      }
+      const [budget] = budgets
       return {
         title:
-          item.data.threshold >= 100
-            ? t('notifications.budget.reached', { name: item.data.name })
-            : t('notifications.budget.close', { name: item.data.name, percent }),
+          budget.threshold >= 100
+            ? t('notifications.budget.reached', { name: budget.name })
+            : t('notifications.budget.close', { name: budget.name, percent: percent(budget) }),
         detail: t('notifications.budget.detail', {
-          actual: money(item.data.actual, item.data.currency),
-          budget: money(item.data.budget, item.data.currency),
+          actual: money(budget.actual, data.currency),
+          budget: money(budget.budget, data.currency),
         }),
       }
     }

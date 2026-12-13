@@ -261,12 +261,115 @@ async def test_budget_thresholds_follow_what_was_spent_not_the_projection(
     # A viewer is told too: it is about the money, not about fixing something.
     assert {row.user_id for row in rows} == {test_user.id, await _viewer_id(session)}
     mine = next(row for row in rows if row.user_id == test_user.id)
-    assert mine.data["threshold"] == 80
-    assert mine.data["actual"] == "80.00" and mine.data["budget"] == "100.00"
+    [budget] = mine.data["budgets"]
+    assert budget["threshold"] == 80
+    assert budget["actual"] == "80.00" and budget["budget"] == "100.00"
 
     await spend("20")
     rows = [row for row in await _open(session, "budget_threshold") if row.user_id == test_user.id]
-    assert [row.data["threshold"] for row in rows] == [100]
+    # Still told within the day: what it says follows the spending.
+    assert [row.data["budgets"][0]["actual"] for row in rows] == ["100.00"]
+
+
+def _budget(user: User, workspace: Workspace, category_id, amount: str = "100") -> Budget:
+    return Budget(
+        user_id=user.id, workspace_id=workspace.id, category_id=category_id, amount=Decimal(amount),
+        month=app_today().replace(day=1), currency=user.primary_currency,
+    )
+
+
+def _spent(user: User, workspace: Workspace, account: Account, category_id, amount: str) -> Transaction:
+    month = app_today().replace(day=1)
+    return Transaction(
+        user_id=user.id, workspace_id=workspace.id, account_id=account.id, category_id=category_id,
+        description="Shop", amount=Decimal(amount), amount_primary=Decimal(amount), currency=user.primary_currency,
+        date=month, effective_date=month, type="debit", source="manual", status="posted",
+    )
+
+
+@pytest.fixture
+def every_20_percent(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "budget_alert_levels", "20,40,60,80,100")
+
+
+async def _mine(session: AsyncSession, user: User) -> Notification:
+    [row] = [row for row in await _open(session, "budget_threshold") if row.user_id == user.id]
+    return row
+
+
+async def test_budgets_that_cross_a_level_on_the_same_day_are_told_once_together(
+    session: AsyncSession, test_user: User, test_workspace: Workspace, test_account: Account, test_categories,
+    every_20_percent,
+):
+    food, fun, rent = (category.id for category in test_categories[:3])
+    session.add_all([_budget(test_user, test_workspace, food), _budget(test_user, test_workspace, fun)])
+    session.add(_budget(test_user, test_workspace, rent))
+    session.add(_spent(test_user, test_workspace, test_account, food, "25"))
+    await session.commit()
+    await _evaluate(session, test_workspace)
+    first = await _mine(session, test_user)
+    told_at = first.notified_at
+    assert [item["name"] for item in first.data["budgets"]] == [test_categories[0].name]
+
+    # Later the same day two more cross 20%, and Food crosses 40%: nothing asks again.
+    session.add_all([
+        _spent(test_user, test_workspace, test_account, fun, "30"),
+        _spent(test_user, test_workspace, test_account, rent, "21"),
+        _spent(test_user, test_workspace, test_account, food, "20"),
+    ])
+    await session.commit()
+    await _evaluate(session, test_workspace)
+    row = await _mine(session, test_user)
+    assert row.notified_at == told_at
+
+    # A day after the last time, all that moved is told together, the fullest first.
+    row.notified_at = told_at - timedelta(days=1)
+    row.read_at = datetime.now(timezone.utc)
+    await session.commit()
+    await _evaluate(session, test_workspace)
+    row = await _mine(session, test_user)
+    # Asked again: unread.
+    assert row.read_at is None
+    assert [(item["name"], item["threshold"]) for item in row.data["budgets"]] == [
+        (test_categories[0].name, 40), (test_categories[1].name, 20), (test_categories[2].name, 20),
+    ]
+
+    # Each budget and level is told once: nothing more moved, nothing asks.
+    again = row.notified_at
+    row.notified_at = again - timedelta(days=2)
+    await session.commit()
+    await _evaluate(session, test_workspace)
+    assert (await _mine(session, test_user)).notified_at == again - timedelta(days=2)
+
+
+async def test_alerts_kept_from_before_one_per_day_are_closed(
+    session: AsyncSession, test_user: User, test_workspace: Workspace, test_account: Account, test_categories,
+):
+    category = test_categories[0].id
+    month = app_today().replace(day=1).isoformat()
+    old = Notification(
+        workspace_id=test_workspace.id, user_id=test_user.id, kind="budget_threshold",
+        dedup_key=f"budget_threshold:{category}:{month}:80", data={"threshold": 80},
+    )
+    session.add_all([old, _budget(test_user, test_workspace, category)])
+    session.add(_spent(test_user, test_workspace, test_account, category, "85"))
+    await session.commit()
+    await _evaluate(session, test_workspace)
+    await session.refresh(old)
+    assert old.resolved_at is not None
+    assert (await _mine(session, test_user)).dedup_key == f"budget_threshold:{month}"
+
+
+async def test_levels_are_whole_percentages():
+    from app.core.config import Settings
+
+    assert Settings(budget_alert_levels="100, 20,60").budget_levels == (20, 60, 100)
+    with pytest.raises(ValueError):
+        Settings(budget_alert_levels="20,eighty")
+    with pytest.raises(ValueError):
+        Settings(budget_alert_levels="0,50")
 
 
 async def test_evaluating_never_fetches_exchange_rates(

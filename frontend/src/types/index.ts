@@ -2827,6 +2827,14 @@ export type AppNotificationKind =
   | 'group_settlement'
   | 'backup_failed'
 
+export interface BudgetAlertItem {
+  category_id: string
+  name: string
+  threshold: number
+  actual: string
+  budget: string
+}
+
 export interface NotificationPreference {
   kind: AppNotificationKind
   /** Each channel that reaches the person: `in_app`, and any other set up. */
@@ -2852,15 +2860,15 @@ export type AppNotification = {
   | { kind: 'recurring_failed'; data: { recurring_id: string; name: string; date: string } }
   | {
       kind: 'budget_threshold'
-      data: {
-        category_id: string
-        name: string
-        month: string
-        threshold: number
-        actual: string
-        budget: string
-        currency: string
-      }
+      data:
+        | {
+            /** The budgets that crossed a level since the last alert (ADR 0056). */
+            budgets: BudgetAlertItem[]
+            month: string
+            currency: string
+          }
+        // One per budget and level, before ADR 0056.
+        | (BudgetAlertItem & { month: string; currency: string })
     }
   | { kind: 'flag_overdue'; data: { count: number } }
   | { kind: 'reconciliation_pending'; data: { count: number } }

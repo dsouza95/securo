@@ -4377,6 +4377,7 @@
     "budget": {
       "close": "{{name}}: {{percent}}% van het budget gebruikt",
       "reached": "{{name}}: budget opgebruikt",
+      "several": "{{number}} budgetten passeerden een niveau",
       "detail": "{{actual}} van {{budget}}"
     },
     "backup": {

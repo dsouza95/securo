@@ -108,6 +108,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "budget_close.body": "{percent}% of this month's budget for {name} is spent.",
         "budget_reached.title": "{name}: budget reached",
         "budget_reached.body": "This month's budget for {name} is used up ({percent}%).",
+        "budget_several.title": "{count} budgets passed a level",
+        "budget_several.body": "{list}",
         "connection_error.title": "{name} stopped syncing",
         "connection_error.body": "Open Securo to reconnect it.",
         "recurring_failed.title": "{name} was not created",
@@ -131,6 +133,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "budget_close.body": "{percent}% do orçamento do mês para {name} já foi gasto.",
         "budget_reached.title": "{name}: orçamento atingido",
         "budget_reached.body": "O orçamento do mês para {name} acabou ({percent}%).",
+        "budget_several.title": "{count} orçamentos passaram de um nível",
+        "budget_several.body": "{list}",
         "connection_error.title": "{name} parou de sincronizar",
         "connection_error.body": "Abra o Securo para reconectar.",
         "recurring_failed.title": "{name} não foi criada",
@@ -173,8 +177,18 @@ def _date(value: Any, language: str) -> str:
     return day.strftime("%d/%m/%Y") if language == "pt" else day.isoformat()
 
 
+def _budgets(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The budgets one alert says (ADR 0056); one budget for rows from before it."""
+    budgets = data.get("budgets")
+    return budgets if isinstance(budgets, list) else [data]
+
+
 def _key(kind: str, data: dict[str, Any]) -> str:
     if kind == "budget_threshold":
+        budgets = _budgets(data)
+        if len(budgets) > 1:
+            return "budget_several"
+        data = budgets[0] if budgets else data
         return "budget_reached" if int(data.get("threshold") or 0) >= 100 else "budget_close"
     if kind == "group_expense" and "count" in data:
         return "group_expense_batch"
@@ -203,12 +217,22 @@ def render(message: Message) -> dict[str, Any]:
     language = _language(message.locale)
     texts = _TEXTS[language]
     data = message.data
+    budget: dict[str, Any] = {}
+    if message.kind == "budget_threshold":
+        budgets = _budgets(data)
+        budget = budgets[0] if budgets else {}
+        data = {
+            **data,
+            "count": len(budgets),
+            "list": " · ".join(f"{item.get('name', '')} {_percent(item)}%" for item in budgets),
+        }
     values = {
-        "name": data.get("name", ""),
+        "name": budget.get("name", data.get("name", "")),
         "actor": data.get("actor", ""),
         "group": data.get("group", ""),
         "count": data.get("count", ""),
-        "percent": _percent(data) if message.kind == "budget_threshold" else "",
+        "list": data.get("list", ""),
+        "percent": _percent(budget) if message.kind == "budget_threshold" else "",
         "date": _date(data.get("date", ""), language),
     }
     key = _key(message.kind, data)

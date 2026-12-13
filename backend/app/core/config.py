@@ -260,6 +260,25 @@ class Settings(BaseSettings):
             raise ValueError(f"VAPID_PRIVATE_KEY is not a valid key: {error}") from None
         return self
 
+    # The shares of a month's budget that each raise a budget alert, in percent,
+    # comma separated (ADR 0056). Whatever the levels, a person hears about
+    # budgets at most once a day.
+    budget_alert_levels: str = "80,100"
+
+    @property
+    def budget_levels(self) -> tuple[int, ...]:
+        return tuple(sorted({int(part) for part in self.budget_alert_levels.split(",") if part.strip()}))
+
+    @model_validator(mode="after")
+    def validate_budget_alert_levels(self):
+        try:
+            levels = self.budget_levels
+        except ValueError:
+            raise ValueError("BUDGET_ALERT_LEVELS must be whole percentages separated by commas") from None
+        if not levels or levels[0] <= 0:
+            raise ValueError("BUDGET_ALERT_LEVELS needs at least one level above 0")
+        return self
+
     # OIDC login (works with Authentik, Pocket ID, and other standard OIDC providers)
     oidc_enabled: bool = False
     oidc_provider_name: str = "OIDC"

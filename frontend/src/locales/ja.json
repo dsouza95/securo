@@ -4375,6 +4375,7 @@
     "budget": {
       "close": "{{name}}：予算の{{percent}}%を使用",
       "reached": "{{name}}：予算を使い切りました",
+      "several": "{{number}}件の予算が段階を超えました",
       "detail": "{{budget}}のうち{{actual}}"
     },
     "backup": {
