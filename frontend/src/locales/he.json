@@ -4415,6 +4415,7 @@
     "budget": {
       "close": "{{name}}: נוצלו {{percent}}% מהתקציב",
       "reached": "{{name}}: התקציב נוצל במלואו",
+      "several": "{{number}} תקציבים עברו סף",
       "detail": "{{actual}} מתוך {{budget}}"
     },
     "backup": {

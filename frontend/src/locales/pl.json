@@ -4537,6 +4537,7 @@
     "budget": {
       "close": "{{name}}: wykorzystano {{percent}}% budżetu",
       "reached": "{{name}}: budżet wyczerpany",
+      "several": "{{number}} budżetów przekroczyło próg",
       "detail": "{{actual}} z {{budget}}"
     },
     "backup": {

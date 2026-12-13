@@ -4571,6 +4571,7 @@
     "budget": {
       "close": "{{name}}: využitých {{percent}} % rozpočtu",
       "reached": "{{name}}: rozpočet vyčerpaný",
+      "several": "{{number}} rozpočtov prekročilo úroveň",
       "detail": "{{actual}} z {{budget}}"
     },
     "backup": {

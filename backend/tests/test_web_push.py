@@ -312,6 +312,18 @@ async def test_texts_fall_back_to_english_and_say_a_full_budget():
     assert rendered["body"] == "This month's budget for Food is used up (120%)."
 
 
+async def test_budgets_told_together_are_one_line_with_no_amounts():
+    budgets = [
+        {"name": "Lazer", "threshold": 100, "actual": "120.00", "budget": "100.00"},
+        {"name": "Mercado", "threshold": 20, "actual": "450.00", "budget": "2000.00"},
+    ]
+    rendered = web_push.render(_message("budget_threshold", {"budgets": budgets, "currency": "BRL"}, "pt-BR"))
+    assert rendered["title"] == "2 orçamentos passaram de um nível"
+    assert rendered["body"] == "Lazer 120% · Mercado 22%"
+    one = web_push.render(_message("budget_threshold", {"budgets": budgets[1:], "currency": "BRL"}, "en"))
+    assert one["title"] == "Mercado: 22% of the budget"
+
+
 async def test_a_kind_without_words_still_shows_something():
     rendered = web_push.render(_message("something_new", {}, None))
     assert (rendered["title"], rendered["url"]) == ("Securo", "/notifications")

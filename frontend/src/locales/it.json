@@ -4390,6 +4390,7 @@
     "budget": {
       "close": "{{name}}: {{percent}}% del budget usato",
       "reached": "{{name}}: budget esaurito",
+      "several": "{{number}} budget hanno superato una soglia",
       "detail": "{{actual}} di {{budget}}"
     },
     "backup": {

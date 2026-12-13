@@ -4448,6 +4448,7 @@
     "budget": {
       "close": "{{name}}: использовано {{percent}}% бюджета",
       "reached": "{{name}}: бюджет исчерпан",
+      "several": "{{number}} бюджетов прошли порог",
       "detail": "{{actual}} из {{budget}}"
     },
     "backup": {

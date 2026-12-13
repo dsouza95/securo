@@ -4375,6 +4375,7 @@
     "budget": {
       "close": "{{name}}: a költségkeret {{percent}}%-a elfogyott",
       "reached": "{{name}}: a költségkeret elfogyott",
+      "several": "{{number}} költségkeret átlépett egy szintet",
       "detail": "{{actual}} / {{budget}}"
     },
     "backup": {

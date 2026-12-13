@@ -68,3 +68,4 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0053](0053-login-leads-with-a-passkey.md) | The login screen leads with a passkey on a device that uses one |
 | [0054](0054-dashboard-installments-filter.md) | The dashboard can count spending with or without installments |
 | [0055](0055-budget-pace.md) | A budget says whether it is on track for the month |
+| [0056](0056-budget-alerts-at-most-once-a-day.md) | Budget alerts come at the levels an instance sets, at most once a day |

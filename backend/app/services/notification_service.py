@@ -84,7 +84,7 @@ _TRANSIENT_FAILURES = 3
 #: A bill is late once its day and a whole day after it went by.
 _RECURRING_GRACE = timedelta(days=2)
 #: A condition that still holds (or is back) asks again after this long. Not
-#: budgets: each threshold is told once a month.
+#: budgets: each level is told once a month (`_check_budgets`).
 _REMIND_AFTER = timedelta(days=7)
 #: How long what is past stays on the page.
 _KEEP_RESOLVED = timedelta(days=90)
@@ -286,7 +286,7 @@ async def _reconcile(
         if row.data != data:
             row.data = data
         row.resolved_at = None
-        if news or kind != BUDGET_THRESHOLD and now - _aware(row.notified_at) >= _REMIND_AFTER:
+        if news or now - _aware(row.notified_at) >= _REMIND_AFTER:
             await _raise(session, row, now)
     for row in rows.values():
         if row.resolved_at is None:
@@ -439,21 +439,45 @@ async def _check_recurring(session: AsyncSession, workspace: Workspace) -> None:
 # --- Budgets ----------------------------------------------------------------
 
 
-def _threshold(actual: Decimal, limit: Optional[Decimal]) -> Optional[int]:
-    """The threshold crossed by what was spent, never by what is still projected."""
+def _level(actual: Decimal, limit: Optional[Decimal], levels: tuple[int, ...]) -> Optional[int]:
+    """The highest level crossed by what was spent, never by what is still projected."""
     if not limit or limit <= 0:
         return None
-    if actual >= limit:
-        return 100
-    return 80 if actual * 100 >= limit * 80 else None
+    crossed = [level for level in levels if actual * 100 >= limit * level]
+    return crossed[-1] if crossed else None
+
+
+@dataclass(frozen=True)
+class _BudgetLevel:
+    category_id: str
+    level: int
+    said: dict[str, Any]
+
+
+def _budget_key(month: date) -> str:
+    return f"{BUDGET_THRESHOLD}:{month.isoformat()}"
+
+
+#: Budgets ask for attention at most this often: a day, counted from the last
+#: time, so what waits is told at the hour it was first due, not at midnight.
+_BUDGET_EVERY = timedelta(days=1)
 
 
 async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
+    """One notification a month per person for every budget (ADR 0056).
+
+    It asks for attention when a budget crosses a level it had not reached this
+    month, at most once a day: what crosses within a day of the last time waits
+    until the day is over and is told together. It says the budgets that moved, and stays open while
+    any budget is past a level."""
+    from app.core.config import get_settings
     from app.services import budget_service
     from app.services.fx_rate_service import stored_rates_only
 
+    levels = get_settings().budget_levels
     month = app_today().replace(day=1)
-    wanted: list[_Wanted] = []
+    key = _budget_key(month)
+    crossed: dict[uuid.UUID, tuple[str, list[_BudgetLevel]]] = {}
     has_budget = _has(workspace, BUDGET_THRESHOLD) and await session.scalar(
         select(Budget.id)
         .where(
@@ -471,26 +495,95 @@ async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
             user = await session.get(User, user_id)
             if user is None:
                 continue
+            items = []
             for row in rows:
-                threshold = _threshold(row.actual_amount, row.budget_amount)
-                if threshold is None or row.budget_amount is None:
+                level = _level(row.actual_amount, row.budget_amount, levels)
+                if level is None or row.budget_amount is None:
                     continue
-                wanted.append(
-                    _Wanted(
-                        user_id,
-                        f"{BUDGET_THRESHOLD}:{row.category_id}:{month.isoformat()}:{threshold}",
+                items.append(
+                    _BudgetLevel(
+                        str(row.category_id),
+                        level,
                         {
                             "category_id": str(row.category_id),
                             "name": row.category_name,
-                            "month": month.isoformat(),
-                            "threshold": threshold,
+                            "threshold": level,
                             "actual": str(row.actual_amount.quantize(Decimal("0.01"))),
                             "budget": str(row.budget_amount.quantize(Decimal("0.01"))),
-                            "currency": user.primary_currency,
                         },
                     )
                 )
-    await _reconcile(session, workspace.id, BUDGET_THRESHOLD, wanted)
+            if items:
+                crossed[user_id] = (user.primary_currency, items)
+
+    now = _now()
+    rows = (
+        await session.execute(
+            select(Notification).where(
+                Notification.workspace_id == workspace.id, Notification.kind == BUDGET_THRESHOLD
+            )
+        )
+    ).scalars()
+    current: dict[uuid.UUID, Notification] = {}
+    for row in rows:
+        if row.dedup_key == key and row.user_id in crossed:
+            current[row.user_id] = row
+        elif row.resolved_at is None:
+            # Past months, budgets back under every level, and the rows of one
+            # notification per budget and level kept before ADR 0056.
+            row.resolved_at = now
+
+    for user_id, (currency, items) in crossed.items():
+        row = current.get(user_id)
+        told: dict[str, int] = dict(row.data.get("told", {})) if row is not None else {}
+        moved = [item for item in items if item.level > told.get(item.category_id, 0)]
+        if row is None:
+            data = {
+                "month": month.isoformat(),
+                "currency": currency,
+                "budgets": _moved_first(moved),
+                "told": {item.category_id: item.level for item in items},
+            }
+            try:
+                async with session.begin_nested():
+                    row = Notification(
+                        workspace_id=workspace.id,
+                        user_id=user_id,
+                        kind=BUDGET_THRESHOLD,
+                        dedup_key=key,
+                        data=data,
+                        created_at=now,
+                    )
+                    await _raise(session, row, now)
+            except IntegrityError:
+                # Another run told it first.
+                logger.debug("Notification %s already exists", key)
+            continue
+        row.resolved_at = None
+        if moved and now - _aware(row.notified_at) >= _BUDGET_EVERY:
+            for item in moved:
+                told[item.category_id] = item.level
+            row.data = {**row.data, "currency": currency, "budgets": _moved_first(moved), "told": told}
+            await _raise(session, row, now)
+            continue
+        # Nothing new to tell, or told today already: what it says keeps up
+        # with the spending, without asking again.
+        latest = {item.category_id: item.said for item in items}
+        said = [
+            latest.get(entry.get("category_id"), entry) for entry in row.data.get("budgets", [])
+        ]
+        if said != row.data.get("budgets"):
+            row.data = {**row.data, "budgets": said}
+
+
+def _moved_first(moved: list[_BudgetLevel]) -> list[dict[str, Any]]:
+    """The budgets that moved, the fullest first."""
+    return [
+        item.said
+        for item in sorted(
+            moved, key=lambda item: Decimal(item.said["actual"]) / Decimal(item.said["budget"]), reverse=True
+        )
+    ]
 
 
 # --- Reminders, matches and invoices ----------------------------------------

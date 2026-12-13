@@ -4375,6 +4375,7 @@
     "budget": {
       "close": "{{name}}: {{percent}}% of the budget used",
       "reached": "{{name}}: budget used up",
+      "several": "{{number}} budgets passed a level",
       "detail": "{{actual}} of {{budget}}"
     },
     "backup": {

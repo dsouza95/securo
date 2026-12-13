@@ -4375,6 +4375,7 @@
     "budget": {
       "close": "{{name}}: बजट का {{percent}}% उपयोग हुआ",
       "reached": "{{name}}: बजट समाप्त",
+      "several": "{{number}} बजट एक स्तर पार कर गए",
       "detail": "{{budget}} में से {{actual}}"
     },
     "backup": {
