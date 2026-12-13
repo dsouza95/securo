@@ -18,6 +18,7 @@ A purchase in installments lands as one row per month, so a month's spending mix
 - **On the dashboard** it is a select in the header (`frontend/src/pages/dashboard.tsx`, values in `frontend/src/lib/installment-scope.ts`), kept in the URL as `installments` like the month and the view, and handed to every widget and to the drill-down panel.
 
 - **Amended 2026-12-03: the transactions page too.** The same filter is in its filter menu (desktop and phone, `frontend/src/components/transactions-filter-bar.tsx`, `frontend/src/components/mobile-transactions-filter-menu.tsx`), kept in the URL as `installments`, and applied to the list, the calendar and `/api/transactions/export`, so an export holds what the list shows.
+- **Amended 2026-12-13: budgets too.** `/api/budgets/comparison` takes `installments` (`budget_service.get_budget_vs_actual`), with the same rules as the dashboard (no share-of-split adjustments, no recurring projections under `only`). The dashboard's category rows read their budget, last month and pace (ADR 0055) from it under the filter.
 
 ## Consequences
 

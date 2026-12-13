@@ -403,19 +403,10 @@ export default function DashboardPage() {
     enabled: shows('transactions'),
   })
 
-  // Under the installments filter the budgets endpoint still counts every
-  // row, so the month-over-month change reads last month through the same
-  // filter instead (ADR 0054).
-  const previousMonth = shiftMonth(selectedMonth, -1)
-  const { data: previousSpending } = useQuery({
-    queryKey: ['dashboard', 'spending', previousMonth, activeAccountIds, installmentScope],
-    queryFn: () => dashboard.spendingByCategory(`${previousMonth}-01`, acctIds, installmentScope),
-    enabled: !noAccounts && shows('spending-by-category') && installmentScope !== 'all',
-  })
-
+  // Budgets count through the installments filter too (ADR 0054), pace included.
   const { data: budgetComparison } = useQuery({
-    queryKey: ['budgets', 'comparison', selectedMonth],
-    queryFn: () => budgets.comparison(monthParam),
+    queryKey: ['budgets', 'comparison', selectedMonth, installmentScope],
+    queryFn: () => budgets.comparison(monthParam, installmentScope),
     enabled: shows('spending-by-category'),
   })
 
@@ -735,8 +726,6 @@ export default function DashboardPage() {
         budgetMap.set(b.category_id, b)
       }
     }
-    const filtered = installmentScope !== 'all'
-    const previousByCategory = new Map((previousSpending ?? []).map((p) => [p.category_id, p.projected_total]))
     return spending
       .filter(s => s.category_id !== null)
       .map(s => {
@@ -747,9 +736,7 @@ export default function DashboardPage() {
         // need the actual/forecast split, while `projected_total` is the
         // user-visible all-in amount.
         const actual = s.projected_total
-        const prevAmount = filtered
-          ? previousByCategory.get(s.category_id) ?? 0
-          : budget ? Number(budget.projected_prev_month_amount) : 0
+        const prevAmount = budget ? Number(budget.projected_prev_month_amount) : 0
         let momPct: number | null = null
         if (prevAmount > 0) {
           momPct = ((actual - prevAmount) / prevAmount) * 100
@@ -763,23 +750,16 @@ export default function DashboardPage() {
           category_color: s.category_color,
           actual,
           budget_amount: budget ? Number(budget.budget_amount) : null,
-          // The server's percentage counts every row; under the filter it is
-          // the same ratio (projected spending over the budget) of what shows.
-          percentage_used: filtered
-            ? budget && Number(budget.budget_amount) > 0
-              ? Math.round((actual / Number(budget.budget_amount)) * 1000) / 10
-              : null
-            : budget?.percentage_used ?? null,
-          // Pace (ADR 0055) counts every row, so it stays off under the filter.
-          pace: filtered ? null : budget?.pace ?? null,
+          percentage_used: budget?.percentage_used ?? null,
+          pace: budget?.pace ?? null,
           spent_to_date: budget?.spent_to_date ?? 0,
-          expected_to_date: filtered ? null : budget?.expected_to_date ?? null,
-          month_end_at_pace: filtered ? null : budget?.month_end_at_pace ?? null,
+          expected_to_date: budget?.expected_to_date ?? null,
+          month_end_at_pace: budget?.month_end_at_pace ?? null,
           momPct,
         }
       })
       .sort((a, b) => catSortDesc ? b.actual - a.actual : a.actual - b.actual)
-  }, [spending, budgetComparison, catSortDesc, installmentScope, previousSpending])
+  }, [spending, budgetComparison, catSortDesc])
 
   const [txPage, setTxPage] = useState(1)
   const [txSortDesc, setTxSortDesc] = useState(true)

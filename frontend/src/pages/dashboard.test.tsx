@@ -1087,21 +1087,24 @@ it("shows whether each category's budget is on track for the month", async () =>
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 })
 
-it('reads the budget bar and the change from last month through the installments filter', async () => {
-  // Every row: R$ 450 of a R$ 900 budget. Installments only: R$ 90 now, R$ 60 last month.
-  api.dashboard.spendingByCategory.mockImplementation(async (month: string, _ids?: string[], scope?: string) => {
-    if (scope !== 'only') return [{ category_id: 'rent', category_name: 'Rent', projected_total: 450, total: 450 }]
-    const thisMonth = new Date()
-    const current = `${thisMonth.getFullYear()}-${String(thisMonth.getMonth() + 1).padStart(2, '0')}-01`
-    return [{ category_id: 'rent', category_name: 'Rent', projected_total: month === current ? 90 : 60, total: 0 }]
-  })
-  api.budgets.comparison.mockResolvedValue([
-    { category_id: 'rent', budget_amount: 900, percentage_used: 50, projected_prev_month_amount: 450 },
+it('reads the budget bar, its pace and the change from last month through the installments filter', async () => {
+  // Installments only: R$ 90 of a R$ 900 budget, R$ 60 last month; the server counts through the filter.
+  api.dashboard.spendingByCategory.mockResolvedValue([
+    { category_id: 'rent', category_name: 'Rent', projected_total: 90, total: 90 },
+  ])
+  api.budgets.comparison.mockImplementation(async (_month?: string, scope?: string) => [
+    scope === 'only'
+      ? { category_id: 'rent', budget_amount: 900, percentage_used: 10, projected_prev_month_amount: 60,
+          pace: 'on_track', spent_to_date: 90, expected_to_date: 300, month_end_at_pace: 200 }
+      : { category_id: 'rent', budget_amount: 900, percentage_used: 50, projected_prev_month_amount: 450,
+          pace: 'over', spent_to_date: 450, expected_to_date: 300, month_end_at_pace: 900 },
   ])
   renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>, { route: '/?installments=only' })
 
   const bar = await screen.findByRole('progressbar', { name: `${t('dashboard.spendingByCategory')}: Rent` })
   await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '10'))
+  expect(api.budgets.comparison).toHaveBeenCalledWith(expect.any(String), 'only')
+  expect(await screen.findByText(t('budgets.pace.on_track'))).toBeInTheDocument()
   // 90 against last month's 60, both installments only: up 50%.
   expect(await screen.findByText('\u219150%')).toBeInTheDocument()
 })
