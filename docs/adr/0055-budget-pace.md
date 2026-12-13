@@ -23,7 +23,7 @@ A budget bar compares the month's spending with its limit. Half a budget used on
 - **On screen**, a badge beside the category (`frontend/src/components/budget-pace.tsx`) and a tick on the bar where a steady pace would be today (`frontend/src/components/budget-spending-progress.tsx`). The badge's tooltip is three short rows in whole units: spent, budget to date (the expected-to-date figure, named after the budget so it reads without context), at this pace.
   - The Budgets page shows it for saved limits, not while one is being edited.
   - It's hidden under a collection, because the verdict counts every account.
-  - On the dashboard it's hidden under the installments filter (ADR 0054), because the verdict counts every row.
+  - On the dashboard it follows the installments filter (ADR 0054): `/api/budgets/comparison` takes `installments` and computes spending and pace through it (amended 2026-12-13; it was hidden under the filter before).
 
 ## Consequences
 

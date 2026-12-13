@@ -22,6 +22,7 @@ from app.schemas.budget import (
     BudgetUpdate,
     BudgetVsActual,
 )
+from app.services._query_filters import InstallmentScope
 from app.services import budget_service
 
 router = APIRouter(prefix="/api/budgets", tags=["budgets"])
@@ -119,10 +120,13 @@ async def delete_budget(
 @router.get("/comparison", response_model=list[BudgetVsActual])
 async def budget_comparison(
     month: Optional[date] = Query(None),
+    installments: InstallmentScope = Query("all"),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
-    return await budget_service.get_budget_vs_actual(session, ctx.workspace.id, ctx.user_id, month)
+    return await budget_service.get_budget_vs_actual(
+        session, ctx.workspace.id, ctx.user_id, month, installments=installments
+    )
 
 
 @router.post("/copy-month", response_model=list[BudgetRead])

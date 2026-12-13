@@ -26,8 +26,10 @@ from app.schemas.budget import (
 )
 from app.services.viewer_currency import viewer_currency
 from app.services._query_filters import (
+    InstallmentScope,
     counts_as_user_pnl,
     forecast_owner_share_fractions,
+    installment_scope_filter,
     line_category_id,
     line_primary_or_amount,
     owner_split_offset_by_category,
@@ -377,7 +379,15 @@ async def get_budget_vs_actual(
     workspace_id: uuid.UUID,
     user_id: uuid.UUID,
     month: Optional[date] = None,
+    installments: InstallmentScope = "all",
 ) -> list[BudgetVsActual]:
+    """Each category's budget and spending for the month, with its pace.
+
+    ``installments`` counts spending like the dashboard's installments filter
+    (ADR 0054): narrowed, it leaves out shares of splits and recurring
+    projections, as the dashboard does."""
+    inst_filter = installment_scope_filter(installments)
+    split_view = installments == "all"
     if not month:
         month = app_today().replace(day=1)
 
@@ -438,6 +448,7 @@ async def get_budget_vs_actual(
             report_date <= app_today(),
             Transaction.status == "posted",
             counts_as_user_pnl(line_category_id()),
+            *inst_filter,
         )
         .group_by(line_category_id())
     )
@@ -448,7 +459,7 @@ async def get_budget_vs_actual(
             spending_map[str(row[0])] = net
 
     # Subtract non-owner shares of own splits — only the user's share counts.
-    own_offset = await owner_split_offset_by_category(
+    own_offset = {} if not split_view else await owner_split_offset_by_category(
         session, user_id, month_start, month_end,
         use_effective_date=accounting_mode == "accrual",
         primary_currency=primary_currency,
@@ -469,7 +480,7 @@ async def get_budget_vs_actual(
     # match the rest of the budget (everything else is in primary).
     from app.services._query_filters import viewer_shared_spending_by_category
 
-    shared_by_cat = await viewer_shared_spending_by_category(
+    shared_by_cat = {} if not split_view else await viewer_shared_spending_by_category(
         session, user_id, month_start, month_end,
         use_effective_date=accounting_mode == "accrual",
         primary_currency=primary_currency,
@@ -487,7 +498,7 @@ async def get_budget_vs_actual(
     to_date_map = dict(spending_map)
 
     # Add projected recurring transactions for this month (converted to primary currency)
-    projections = await _get_recurring_projections(
+    projections = [] if installments == "only" else await _get_recurring_projections(
         session, workspace_id, month_start, month_end, accounting_mode=accounting_mode,
     )
     for proj in projections:
@@ -502,6 +513,7 @@ async def get_budget_vs_actual(
     forecast_transactions = await _get_forecast_transactions(
         session, workspace_id, month_start, month_end,
         range_date_col=report_date,
+        installments=installments,
     )
     forecast_fractions = await forecast_owner_share_fractions(
         session, user_id, forecast_transactions
@@ -559,6 +571,7 @@ async def get_budget_vs_actual(
             report_date <= app_today(),
             Transaction.status == "posted",
             counts_as_user_pnl(line_category_id()),
+            *inst_filter,
         )
         .group_by(line_category_id())
     )
@@ -568,7 +581,7 @@ async def get_budget_vs_actual(
         if net > 0:
             prev_spending_map[str(row[0])] = net
 
-    prev_own_offset = await owner_split_offset_by_category(
+    prev_own_offset = {} if not split_view else await owner_split_offset_by_category(
         session, user_id, prev_month_start, prev_month_end,
         use_effective_date=accounting_mode == "accrual",
         primary_currency=primary_currency,
@@ -585,7 +598,7 @@ async def get_budget_vs_actual(
 
     # Same shared-share layer for the previous month so the trend
     # comparison is apples-to-apples.
-    prev_shared_by_cat = await viewer_shared_spending_by_category(
+    prev_shared_by_cat = {} if not split_view else await viewer_shared_spending_by_category(
         session, user_id, prev_month_start, prev_month_end,
         use_effective_date=accounting_mode == "accrual",
         primary_currency=primary_currency,
@@ -600,7 +613,7 @@ async def get_budget_vs_actual(
     projected_prev_spending_map = dict(prev_spending_map)
 
     # Add projected recurring transactions for previous month (converted to primary currency)
-    prev_projections = await _get_recurring_projections(
+    prev_projections = [] if installments == "only" else await _get_recurring_projections(
         session, workspace_id, prev_month_start, prev_month_end, accounting_mode=accounting_mode,
     )
     for proj in prev_projections:
@@ -615,6 +628,7 @@ async def get_budget_vs_actual(
     prev_forecast_transactions = await _get_forecast_transactions(
         session, workspace_id, prev_month_start, prev_month_end,
         range_date_col=report_date,
+        installments=installments,
     )
     prev_forecast_fractions = await forecast_owner_share_fractions(
         session, user_id, prev_forecast_transactions

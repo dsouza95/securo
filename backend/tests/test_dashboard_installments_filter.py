@@ -135,3 +135,29 @@ async def test_export_follows_the_filter(client, auth_headers, month_with_an_ins
     assert response.status_code == 200
     assert "BAKERY" in response.text
     assert "NOTEBOOK 02/06" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_budgets_count_spending_and_pace_through_the_filter(
+    client, auth_headers, session, test_user, test_workspace, month_with_an_installment, test_categories
+):
+    from app.models.budget import Budget
+
+    month = month_with_an_installment
+    session.add(Budget(
+        user_id=test_user.id, workspace_id=test_workspace.id, category_id=test_categories[0].id,
+        amount=Decimal("400"), month=month, currency="BRL",
+    ))
+    await session.commit()
+    seen = {}
+    for scope in ("all", "without", "only"):
+        response = await client.get(
+            "/api/budgets/comparison",
+            params={"month": month.isoformat(), "installments": scope},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200, response.text
+        [row] = [row for row in response.json() if row["category_id"] == str(test_categories[0].id)]
+        seen[scope] = (float(row["actual_amount"]), row["pace"])
+    # A month that is over says on track or over, whatever the filter.
+    assert seen == {"all": (350, "on_track"), "without": (50, "on_track"), "only": (300, "on_track")}

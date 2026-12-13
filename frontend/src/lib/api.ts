@@ -1564,8 +1564,8 @@ export const budgets = {
   delete: async (id: string): Promise<void> => {
     await api.delete(`/budgets/${id}`)
   },
-  comparison: async (month?: string): Promise<BudgetVsActual[]> => {
-    const { data } = await api.get('/budgets/comparison', { params: { month } })
+  comparison: async (month?: string, installments: InstallmentScope = 'all'): Promise<BudgetVsActual[]> => {
+    const { data } = await api.get('/budgets/comparison', { params: { month, ...installmentsParam(installments) } })
     return normalizeBudgetComparisonRows(data)
   },
   suggestions: async (month: string, months: number): Promise<BudgetSuggestionResponse> => {
