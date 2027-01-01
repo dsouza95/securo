@@ -1,4 +1,4 @@
-"""The dashboard's installments filter (ADR 0115): all rows, rows that are not
+"""The dashboard's installments filter (ADR 0119): all rows, rows that are not
 installments, or installments only, on every widget that sums spending."""
 from datetime import date, timedelta
 from decimal import Decimal

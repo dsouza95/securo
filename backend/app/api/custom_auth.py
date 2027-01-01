@@ -30,7 +30,7 @@ async def logout():
 
 @router.post("/renew")
 async def renew(user: User = Depends(current_session_user)):
-    """A new session token for the one presented, so a session in use stays signed in (ADR 0113).
+    """A new session token for the one presented, so a session in use stays signed in (ADR 0117).
 
     Only a valid session renews: an expired one, an access token or a
     deactivated user answers 401. Not gated on local sign-in, as sessions from

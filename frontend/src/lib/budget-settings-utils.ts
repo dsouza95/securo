@@ -10,7 +10,7 @@ type BudgetVsActualApiRow = Omit<BudgetVsActual, 'budget_amount' | 'actual_amoun
   prev_month_amount: DecimalAmount
   projected_prev_month_amount: DecimalAmount
   percentage_used: DecimalAmount | null
-  // Older servers don't send the pace fields (ADR 0116).
+  // Older servers don't send the pace fields (ADR 0120).
   spent_to_date?: DecimalAmount
   expected_to_date?: DecimalAmount | null
   month_end_at_pace?: DecimalAmount | null

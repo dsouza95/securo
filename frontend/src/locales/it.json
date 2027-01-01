@@ -50,6 +50,14 @@
     "timezone": "Fuso orario",
     "timezoneDefault": "Predefinito dell'applicazione ({{zone}})",
     "timezoneHint": "Il calendario in cui questo workspace tiene i conti. Saldi, budget e scadenze cambiano a mezzanotte in quel fuso.",
+    "financialMonth": "Mese finanziario",
+    "financialMonthLoadError": "Impossibile caricare le date del mese finanziario.",
+    "financialMonthHint": "Come questo spazio raggruppa il denaro in mesi. Le transazioni mantengono le loro date; cambia solo il raggruppamento, per tutto lo storico.",
+    "financialMonthModeCalendar": "Mese di calendario",
+    "financialMonthModeFixed": "Un giorno fisso",
+    "financialMonthDay": "Inizia il giorno",
+    "financialMonthShift": "Anticipa al giorno bancario precedente se cade di fine settimana o in un giorno festivo",
+    "financialMonthPreview": "Mese corrente e i due successivi",
     "members": "Membri",
     "addMember": "Aggiungi membro",
     "addMemberTitle": "Aggiungi membro",
@@ -101,7 +109,11 @@
     "pendingInvitations": "Inviti in sospeso",
     "invitationExpires": "Scade il {{date}}",
     "revokeInvitation": "Revoca invito",
-    "invitationRevoked": "Invito revocato"
+    "invitationRevoked": "Invito revocato",
+    "financialMonthHolidays": "Festività",
+    "financialMonthHolidaysNone": "Solo i fine settimana",
+    "financialMonthHolidayRegion": "Stato o regione",
+    "financialMonthHolidayNational": "Solo festività nazionali"
   },
   "app": {
     "name": "Securo",
@@ -426,6 +438,7 @@
     "allYears": "All years",
     "emptyYear": "Nel {{year}} non è stato emesso nulla.",
     "showAllYears": "Show all years",
+    "openOtherYears": "In sospeso da altri anni: {{count}}",
     "label": {
       "invoice": "Invoice",
       "billTo": "Bill to",
@@ -904,11 +917,17 @@
     "budgetVsActual": "Budget vs Effettivo",
     "balanceFlow": "Andamento del saldo",
     "balanceFlowVsMedian_above": "Giorno {{day}}: la variazione cumulativa è {{delta}} sopra la mediana ({{median}}).",
+    "balanceFlowVsMedian_aboveDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è {{delta}} sopra la mediana ({{median}}).",
     "balanceFlowVsMedian_below": "Giorno {{day}}: la variazione cumulativa è {{delta}} sotto la mediana ({{median}}).",
+    "balanceFlowVsMedian_belowDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è {{delta}} sotto la mediana ({{median}}).",
     "balanceFlowVsMedian_equal": "Giorno {{day}}: la variazione cumulativa è uguale alla mediana ({{median}}).",
+    "balanceFlowVsMedian_equalDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è uguale alla mediana ({{median}}).",
     "balanceFlowVsMonth_above": "Giorno {{day}}: la variazione cumulativa è {{delta}} sopra {{month}} ({{median}}).",
+    "balanceFlowVsMonth_aboveDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è {{delta}} sopra {{month}} ({{median}}).",
     "balanceFlowVsMonth_below": "Giorno {{day}}: la variazione cumulativa è {{delta}} sotto {{month}} ({{median}}).",
+    "balanceFlowVsMonth_belowDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è {{delta}} sotto {{month}} ({{median}}).",
     "balanceFlowVsMonth_equal": "Giorno {{day}}: la variazione cumulativa è uguale a {{month}} ({{median}}).",
+    "balanceFlowVsMonth_equalDated": "Giorno {{day}} ({{date}}): la variazione cumulativa è uguale a {{month}} ({{median}}).",
     "balanceMedianLegend": "Mediana dei mesi selezionati",
     "compareMonths": "Confronta mesi",
     "selectComparisonMonths": "Seleziona i mesi da confrontare",
@@ -2631,6 +2650,7 @@
     "growthRule": "Regola di crescita",
     "marketPrice": "Prezzo di mercato",
     "ticker": "Ticker",
+    "tickerExchange": "Borsa",
     "tickerPlaceholder": "es. AAPL, BTC-USD, PETR4.SA",
     "quantity": "Quantità",
     "marketPriceSource": "Quotazione in tempo reale",
@@ -2690,6 +2710,7 @@
     "sourceManual": "Manuale",
     "sourceRule": "Regola",
     "sourceSync": "Sincronizzazione",
+    "sourceCost": "Costo",
     "sourcePurchase": "Acquisto",
     "valueHistoryBought": "{{amount}} acquistati",
     "valueHistorySold": "{{amount}} venduti",
@@ -2918,7 +2939,26 @@
     "priceHistoryResultTradesDisagree": "Nulla prima del {{date}} può essere completato: i prezzi di questo simbolo prima di quella data non corrispondono alle operazioni della posizione. Se le operazioni sono corrette, la fonte ha probabilmente rettificato i prezzi più vecchi per un evento che non segnala come frazionamento, come un aumento di capitale in opzione.",
     "performanceIncludesIncome": "I rendimenti includono dividendi, interessi e altri proventi registrati sulle tue posizioni, al lordo delle imposte.",
     "performanceIncomeHint": "I proventi che una posizione ti ha pagato contano nel suo rendimento. Quando viene pagato un dividendo, il prezzo di solito scende più o meno dello stesso importo, quindi i due si compensano invece di sembrare una perdita. Contano alla data di stacco, o alla data di pagamento se non l'hai indicata. Registra solo i proventi che ti sono stati pagati: se sono rimasti nella posizione, il suo valore li mostra già.",
-    "performanceBenchmarkIncomeHint": "Anche le azioni e i fondi con cui fai il confronto contano i loro dividendi. Molti indici li lasciano fuori, quindi possono sembrare peggiori di quanto siano stati."
+    "performanceBenchmarkIncomeHint": "Anche le azioni e i fondi con cui fai il confronto contano i loro dividendi. Molti indici li lasciano fuori, quindi possono sembrare peggiori di quanto siano stati.",
+    "sourceAccrual": "In base al tasso",
+    "accrualGap": "Nessun valore prima del {{date}}. Possono essere completati in base al tasso.",
+    "accrualFilled": "Alcuni valori sono stati completati in base al tasso.",
+    "accrualFill": "Completa in base al tasso",
+    "accrualRemoveConfirm": "Elimina tutti i valori di questo titolo completati in base al tasso. Il grafico torna ai prezzi delle operazioni per quei giorni.",
+    "accrualDialogDescription": "Ogni giorno prima del primo saldo della banca viene calcolato a partire da quello, al tasso qui sotto. Non viene completato nulla dove il risultato non corrisponde a quanto pagato.",
+    "fillDialogTitle": "Completa i giorni prima dell'aggiunta dei titoli",
+    "fillDialogDescription": "Un titolo con un simbolo di mercato riceve i prezzi di chiusura, mentre il reddito fisso viene calcolato in base al suo tasso. Non viene completato nulla dove il risultato non corrisponde ai valori e alle operazioni del titolo.",
+    "accrualGrowsAt": "Rendimento",
+    "accrualFixed": "Tasso fisso",
+    "accrualPercent": "% dell'indice",
+    "accrualRate": "% annuo",
+    "accrualPlus": "Più % annuo",
+    "accrualFromConnection": "Come lo indica la banca. Correggilo se il tuo contratto dice altro.",
+    "accrualResultNoRate": "Inserisci prima il tasso fisso o la % dell'indice.",
+    "accrualResultTradesDisagree": "Nulla prima del {{date}} può essere completato: a questo tasso, le operazioni precedenti non corrispondono al saldo della banca. Controlla il tasso. Se è corretto, la banca potrebbe aver indicato un acquisto precedente in un altro giorno o a un altro prezzo.",
+    "accrualResultNoData": "Impossibile caricare l'indice per quei giorni. Riprova più tardi.",
+    "accrualIndexesOff": "Gli indici sono disattivati su questo server, quindi si può usare solo un tasso fisso.",
+    "accrualResultError": "Impossibile completare. Riprova tra un minuto."
   },
   "reports": {
     "cashScenario": {
@@ -4099,6 +4139,9 @@
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "acquisto {{amount}} il {{date}}",
         "assetBackfillValues": "{{count}} rilevazione/i di valore",
+        "assetBackfillSkipped": "valutazione mantenuta il {{dates}}",
+        "assetBackfillRemoved": "sostituisce i valori salvati il {{dates}}",
+        "assetValuesDeleted": "elimina i valori salvati il {{dates}}",
         "regenerateGrowth": "rigenera cronologia di crescita"
       },
       "routineChange": {
@@ -4863,7 +4906,9 @@
     "planTitle": {
       "install": "Installare {{name}}?",
       "update": "Aggiornare {{name}}?",
-      "remove": "Rimuovere {{name}}?"
+      "remove": "Rimuovere {{name}}?",
+      "use_local": "Usare la copia locale di {{name}}?",
+      "disable": "Disattivare la copia locale di {{name}}?"
     },
     "planIntro": "Ecco cosa cambia in questo spazio di lavoro:",
     "planFailed": "Impossibile caricare cosa cambierebbe.",
@@ -4874,12 +4919,16 @@
     "confirm": {
       "install": "Installa",
       "update": "Aggiorna",
-      "remove": "Rimuovi"
+      "remove": "Rimuovi",
+      "use_local": "Usa copia locale",
+      "disable": "Disattiva"
     },
     "done": {
       "install": "{{name}} installato",
       "update": "{{name}} aggiornato",
-      "remove": "{{name}} rimosso"
+      "remove": "{{name}} rimosso",
+      "use_local": "{{name}} ora usa la copia locale",
+      "disable": "Copia locale di {{name}} disattivata"
     },
     "kind": {
       "category_groups_one": "{{count}} gruppo",
@@ -4915,7 +4964,8 @@
       },
       "status": {
         "installed": "Installati",
-        "updates": "Con aggiornamento"
+        "updates": "Con aggiornamento",
+        "local": "Locale"
       },
       "clear": "Rimuovi filtri",
       "trendingHint": "I più in crescita, in proporzione alla dimensione",
@@ -5012,6 +5062,7 @@
     },
     "code": {
       "runsCode": "Questo plugin esegue codice sul tuo server, isolato da Securo e dai tuoi dati. I plugin non sono verificati da Securo: installa solo codice di cui ti fidi.",
+      "runsInBrowser": "Esegue codice anche nel tuo browser, per disegnare i suoi widget. Quel codice non può accedere a questa pagina, alla tua sessione o a Internet.",
       "network": "Raggiunge",
       "noNetwork": "Niente: nessun dato lascia il tuo server.",
       "access": "Usa in questo spazio di lavoro",
@@ -5124,6 +5175,9 @@
       "fileAccepts": "{{types}}, fino a {{size}} KB",
       "fileAny": "Qualsiasi file, fino a {{size}} KB",
       "currentFile": "attuale: {{name}}",
+      "choicePlaceholder": "Scegli un'opzione",
+      "choiceNone": "Nessuna",
+      "choiceGone": "L'opzione scelta per «{{field}}» non è più disponibile. Scegli di nuovo.",
       "fileSaved": "c'è un file salvato",
       "fileWrongType": "{{name}} non è un file {{types}}.",
       "fileTooBig": "{{name}} supera {{size}} KB.",
@@ -5138,7 +5192,35 @@
       "serviceError": "Il servizio ha segnalato un errore: {{message}}"
     },
     "onlyForBusiness": "Solo aree di lavoro per attività",
-    "onlyForPersonal": "Solo aree di lavoro personali"
+    "onlyForPersonal": "Solo aree di lavoro personali",
+    "local": {
+      "mark": "Locale",
+      "markHint": "Da una cartella di questo server, non dal catalogo",
+      "available": "Copia locale disponibile",
+      "off": "Disattivato",
+      "use": "Usa copia locale",
+      "disable": "Disattiva copia locale",
+      "installPublic": "Installa versione pubblica",
+      "inUse": "Questo spazio usa la copia locale. Disattivandola si torna alla versione {{version}}.",
+      "inUseAlone": "Questo spazio usa la copia locale. Disattivandola il plugin si ferma e le sue connessioni restano.",
+      "newerPublic": "Il catalogo ha la versione {{version}}.",
+      "isOff": "Questo plugin è disattivato. Le sue connessioni e impostazioni sono conservate.",
+      "folderGone": "La sua cartella su questo server non è leggibile. La copia installata resta com'è.",
+      "problems": "Cartelle che non si possono usare come plugin",
+      "directory": "Cartella dei plugin locali",
+      "localOff": "Locale, disattivato",
+      "paused": "In pausa",
+      "pausedOff": "Il suo plugin è disattivato.",
+      "pausedWaiting": "La versione in uso non la supporta. Riprende con quella che la supporta.",
+      "plan": {
+        "use": "Questo spazio userà la copia nella cartella di questo server, versione {{version}}.",
+        "off": "Il plugin smette di funzionare in questo spazio. Connessioni, impostazioni, categorie e regole restano, e le regole continuano a funzionare.",
+        "back": "Questo spazio torna alla versione {{version}}. I dati salvati dalla copia locale restano come sono.",
+        "waiting": "Connessioni messe in pausa e conservate: {{count}}",
+        "lost": "Non è possibile tornare alla versione {{version}}: non è più su questo server né nel catalogo."
+      },
+      "failed": "Impossibile caricare i plugin dalla cartella di questo server."
+    }
   },
   "library": {
     "title": "Libreria",
@@ -5958,6 +6040,16 @@
     "taxPlaceholder": "0 o 15%",
     "rateNeedsAmount": "Inserisci prima l'importo per calcolare la ritenuta.",
     "rateWorksOut": "{{rate}} → {{tax}}"
+  },
+  "customWidget": {
+    "broken": "Questo widget ha avuto un problema, quindi ecco i suoi dati.",
+    "hung": "Questo widget non risponde più, quindi ecco i suoi dati.",
+    "private": "I valori sono nascosti e il widget di un plugin non può nascondere i propri. Ecco i suoi dati.",
+    "showAnyway": "Mostra comunque",
+    "asData": "Vedi come dati",
+    "asWidget": "Vedi come widget",
+    "updated": "Questo plugin è stato aggiornato. Finché non ricarichi, vedi la versione precedente con i suoi vecchi numeri. Ricaricando si cancella ciò che hai scritto.",
+    "reload": "Ricarica widget"
   },
   "fiscalDocuments": {
     "title": "Documenti fiscali",

@@ -49,7 +49,7 @@ async def get_app_info():
             # A hosted instance (ADR 0045): the shell hides what only a
             # self-hoster acts on, such as update checks and server docs.
             "managed": get_settings().managed_instance,
-            # Push notifications to devices (ADR 0112).
+            # Push notifications to devices (ADR 0116).
             "web_push": settings.web_push_enabled,
         },
     }

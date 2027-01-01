@@ -23,6 +23,7 @@ GLOBAL: dict[str, str] = {
     "app_settings": "instance-wide settings, written by admins",
     "fx_rates": "exchange rates are public facts, shared by every workspace (ADR 0008)",
     "plugin_logos": "images from a public plugin release, kept per commit and shared by every workspace that runs it",
+    "plugin_scripts": "scripts from a public plugin release, kept per commit and shared by every workspace that runs it",
     "admin_access_log": "an instance-wide record of administrative access to accounts, readable by the account and by workspace owners (ADR 0042)",
     "admin_access_log_viewer": "who may read one entry of admin_access_log, recorded with it so it survives the account (ADR 0042)",
 }
@@ -31,7 +32,7 @@ GLOBAL: dict[str, str] = {
 USER_OWNED: dict[str, str] = {
     "users": "the account itself",
     "user_passkeys": "a user's sign-in credentials",
-    "push_subscriptions": "a user's devices for push notifications, across their workspaces (ADR 0112)",
+    "push_subscriptions": "a user's devices for push notifications, across their workspaces (ADR 0116)",
     "user_quotas": "the limits an account may hold on a managed instance, across the workspaces it created (ADR 0049)",
     "user_module_limits": "the modules an account's workspaces may use on a managed instance, copied onto each workspace it created (ADR 0054)",
     "agent_llm_connections": "a user's own LLM provider keys",

@@ -1,7 +1,7 @@
 """`alembic upgrade head` on a database that ran push_subscriptions as 136.
 
 This fork shipped that migration as revision 136, which upstream gave to
-user_quotas; it is 184 now. Such a database is stamped 136 with
+user_quotas; it is 187 now. Such a database is stamped 136 with
 push_subscriptions and no user_quotas, and must still reach head with both
 tables and the devices it already had.
 """

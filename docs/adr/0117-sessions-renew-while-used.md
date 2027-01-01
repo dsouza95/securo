@@ -1,4 +1,4 @@
-# 0113. A session in use renews itself; one left idle runs out
+# 0117. A session in use renews itself; one left idle runs out
 
 - Status: Accepted
 - Date: 2026-12-01

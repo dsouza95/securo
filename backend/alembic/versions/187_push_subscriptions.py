@@ -1,7 +1,7 @@
 """push subscriptions: the devices that receive a person's push notifications
 
-Revision ID: 184
-Revises: 183
+Revision ID: 187
+Revises: 186
 
 This fork first shipped this migration as revision 136, the number user_quotas
 took upstream. A database that ran it then already has the table, which is kept
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "184"
-down_revision = "183"
+revision = "187"
+down_revision = "186"
 branch_labels = None
 depends_on = None
 

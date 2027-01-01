@@ -1,9 +1,9 @@
-# 0117. Budget alerts come at the levels an instance sets, at most once a day
+# 0121. Budget alerts come at the levels an instance sets, at most once a day
 
 - Status: Accepted
 - Date: 2026-12-13
 - Origin: alerts at 20, 40, 60, 80 and 100% of each budget, without one alert for every budget that crosses a level the same day
-- Amends: [0041](0041-in-app-notifications.md), [0112](0112-web-push-notifications.md)
+- Amends: [0041](0041-in-app-notifications.md), [0116](0116-web-push-notifications.md)
 
 ## Context
 
@@ -15,7 +15,7 @@ ADR 0041 tells of a budget at 80% and at 100%, one notification per budget and l
 - **One notification per person a month for all budgets**, `dedup_key` `budget_threshold:<month>`. Its `data` says the budgets that moved the last time it asked for attention (`budgets`: name, level, spent and limit of each, the fullest first) and keeps the highest level told for each budget this month (`told`).
 - **It asks at most once a day.** A budget that reaches a level above what was told for it is news. News asks for attention if a day has passed since the last time; otherwise it waits, and whatever moves meanwhile is told together once the day has passed: a day counted from the last time, not the calendar, so it never comes at midnight. Between alerts what it says follows the spending without asking again.
 - **Each budget and level is told once a month**, as before: back under a level and over it again is not news. Every budget under every level resolves the notification; next month starts again.
-- **Texts.** One budget reads as before; several read as how many crossed a level, with a line of names and percentages, in the app and on the lock screen alike (no amounts there, ADR 0112).
+- **Texts.** One budget reads as before; several read as how many crossed a level, with a line of names and percentages, in the app and on the lock screen alike (no amounts there, ADR 0116).
 - The rows of one notification per budget and level kept from before are resolved on the first check.
 
 ## Consequences

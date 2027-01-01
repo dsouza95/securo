@@ -90,6 +90,9 @@ x-backend-env: &backend-env
   FISCAL_DOCUMENTS_ENABLED: ${FISCAL_DOCUMENTS_ENABLED:-false}
   PLUGINS_ENABLED: ${PLUGINS_ENABLED:-false}
   PLUGINS_INDEX_URL: ${PLUGINS_INDEX_URL:-https://plugins.usesecuro.com/v1/index.json}
+  # A directory of plugin folders, offered next to the catalog. The path inside
+  # the containers: mount it into backend and celery-worker (see .env.example).
+  PLUGINS_LOCAL_DIR: ${PLUGINS_LOCAL_DIR:-}
   # Plugins with code run in the plugins-runner container below, started only
   # with `--profile plugins`. Blank PLUGINS_RUNNER_URL: no plugin with code.
   PLUGINS_RUNNER_URL: ${PLUGINS_RUNNER_URL:-}
@@ -159,7 +162,7 @@ x-backend-env: &backend-env
   EMAIL_FROM: ${EMAIL_FROM:-}
   PASSWORD_RESET_TOKEN_MINUTES: ${PASSWORD_RESET_TOKEN_MINUTES:-60}
   FIRST_ACCESS_TOKEN_MINUTES: ${FIRST_ACCESS_TOKEN_MINUTES:-4320}
-  # Push notifications to devices (ADR 0112), off by default.
+  # Push notifications to devices (ADR 0116), off by default.
   WEB_PUSH_ENABLED: ${WEB_PUSH_ENABLED:-false}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   VAPID_SUBJECT: ${VAPID_SUBJECT:-}

@@ -141,3 +141,25 @@ async def test_empty(client, auth_headers):
     assert response.status_code == 200
     data = response.json()
     assert data["month_total"] == 0 and data["committed_total"] == 0 and data["plans"] == []
+
+
+@pytest.mark.asyncio
+async def test_installments_follow_the_financial_month(client, auth_headers, session, test_user, test_workspace):
+    """The widget's months are the dashboard's (ADR 0105): from the 21st, keyed by the month they end in."""
+    test_workspace.financial_month_mode = "fixed_day"
+    test_workspace.financial_month_day = 21
+    card = await _card(session, test_user, test_workspace)
+    rows = []
+    for number, day in ((1, date(2026, 5, 20)), (2, date(2026, 5, 25)), (3, date(2026, 6, 25))):
+        row = _installment(card, test_user, test_workspace, number=number, total=3, month=day, purchase=date(2026, 5, 1))
+        row.date = row.effective_date = day
+        rows.append(row)
+    session.add_all(rows)
+    await session.commit()
+
+    response = await client.get("/api/dashboard/installments", params={"month": "2026-06-01"}, headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    # 20 May closes the month before; 25 May is June's, 25 June is July's.
+    assert (data["month"], data["month_total"], data["month_count"]) == ("2026-06", 100.0, 1)
+    assert data["committed_by_month"] == [{"month": "2026-07", "total": 100.0}]

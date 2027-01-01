@@ -23,6 +23,9 @@ import { getAccountLabel } from '@/lib/account-utils'
 
 export type DrillDownFilter = {
   title: string
+  // The key of the financial month the panel belongs to, for its projections;
+  // without it the month is read off `from`, which is only right for calendar months.
+  month?: string
   category_id?: string
   // Any of several categories (e.g. every category of a group).
   category_ids?: string[]
@@ -51,7 +54,7 @@ export type DrillDownFilter = {
   // Leave out the recurring projections, for views that only count what
   // already happened.
   realizedOnly?: boolean
-  // The dashboard's installments filter (ADR 0115). "only" also leaves out
+  // The dashboard's installments filter (ADR 0119). "only" also leaves out
   // the recurring projections, which are never installments.
   installments?: InstallmentScope
   // Count only the viewer's share of a split expense, as budgets and the
@@ -178,8 +181,9 @@ export function TransactionDrillDown({
     enabled: !!filter && !noAccounts,
   })
 
-  // Derive month param from filter.from for projected transactions
-  const monthParam = filter?.from ? filter.from.slice(0, 7) + '-01' : undefined
+  // Projections are asked for by month; the range then narrows them below.
+  const monthKey = filter?.from ? filter.month ?? filter.from.slice(0, 7) : undefined
+  const monthParam = monthKey ? `${monthKey}-01` : undefined
 
   const { data: projectedTxs, isLoading: projectionsLoading, isError: projectionsError, refetch: refetchProjections } = useQuery({
     queryKey: ['dashboard', 'projected-transactions', monthParam, filter?.accountingMode],

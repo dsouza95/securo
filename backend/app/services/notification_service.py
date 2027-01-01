@@ -44,7 +44,7 @@ from app.models.transaction_split import TransactionSplit
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
 from app.schemas.notification import NotificationKind, NotificationStatus
-from app.services import notification_channels
+from app.services import financial_month, notification_channels
 from app.services.module_service import ModuleId, resolve_modules
 from app.services.workspace_status_service import hold_active, in_active_workspace, is_suspended
 
@@ -554,10 +554,22 @@ async def _check_connections(session: AsyncSession, workspace: Workspace) -> Non
         (await session.execute(select(BankConnection).where(BankConnection.workspace_id == workspace.id))).scalars()
     )
     if feature_flag("PLUGINS_ENABLED"):
+        from app.models.workspace_plugin import WorkspacePlugin
+
+        # What nothing runs for now, on purpose, isn't a problem to act on, whatever its last
+        # sync said: its plugin is off, or only the other copy of it has the integration.
+        off = set(
+            await session.scalars(
+                select(WorkspacePlugin.plugin_id).where(
+                    WorkspacePlugin.workspace_id == workspace.id, WorkspacePlugin.enabled.is_(False)
+                )
+            )
+        )
+        manifests = await _manifests(session, workspace.id)
+        runs = {id_: {i.key for i in manifest.contributes.integrations} for id_, manifest in manifests.items()}
+        rows = await session.scalars(select(PluginConnection).where(PluginConnection.workspace_id == workspace.id))
         found.extend(
-            (
-                await session.execute(select(PluginConnection).where(PluginConnection.workspace_id == workspace.id))
-            ).scalars()
+            c for c in rows if c.plugin_id not in off and c.integration in runs.get(c.plugin_id, {c.integration})
         )
     wanted = [item for connection in found for item in _connection_wanted(connection, recipients)]
     await _reconcile(session, workspace.id, CONNECTION_ERROR, wanted)
@@ -636,7 +648,7 @@ _BUDGET_EVERY = timedelta(days=1)
 
 
 async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
-    """One notification a month per person for every budget (ADR 0117).
+    """One notification a month per person for every budget (ADR 0121).
 
     It asks for attention when a budget crosses a level it had not reached this
     month, at most once a day: what crosses within a day of the last time waits
@@ -647,7 +659,9 @@ async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
     from app.services.fx_rate_service import stored_rates_only
 
     levels = get_settings().budget_levels
-    month = app_today().replace(day=1)
+    # The current financial month, by the key its budgets are stored under.
+    rule = financial_month.rule_for(workspace)
+    month = financial_month.key_date(financial_month.month_of(rule, app_today()))
     key = _budget_key(month)
     crossed: dict[uuid.UUID, tuple[str, list[_BudgetLevel]]] = {}
     has_budget = _has(workspace, BUDGET_THRESHOLD) and await session.scalar(
@@ -702,7 +716,7 @@ async def _check_budgets(session: AsyncSession, workspace: Workspace) -> None:
             current[row.user_id] = row
         elif row.resolved_at is None:
             # Past months, budgets back under every level, and the rows of one
-            # notification per budget and level kept before ADR 0117.
+            # notification per budget and level kept before ADR 0121.
             row.resolved_at = now
 
     for user_id, (currency, items) in crossed.items():
@@ -1349,7 +1363,7 @@ class PluginKind:
 
 
 async def _manifests(session: AsyncSession, workspace_id: uuid.UUID) -> dict[str, Manifest]:
-    """The installed plugins' manifests, by plugin id; none while plugins are off."""
+    """The manifests of the installed plugins that are on, by plugin id; none while plugins are off."""
     from pydantic import ValidationError
 
     from app.models.workspace_plugin import WorkspacePlugin
@@ -1359,7 +1373,7 @@ async def _manifests(session: AsyncSession, workspace_id: uuid.UUID) -> dict[str
         return {}
     records = await session.scalars(
         select(WorkspacePlugin)
-        .where(WorkspacePlugin.workspace_id == workspace_id)
+        .where(WorkspacePlugin.workspace_id == workspace_id, WorkspacePlugin.enabled.is_(True))
         .order_by(WorkspacePlugin.plugin_id)
     )
     found = {}

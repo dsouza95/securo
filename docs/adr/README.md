@@ -116,14 +116,19 @@ Each file here records one decision about how Securo is built: what we chose, wh
 | [0102](0102-a-read-can-ask-for-the-other-card-accounting-mode.md) | A read can ask for the other card accounting mode |
 | [0103](0103-splits-suggested-from-price-jumps.md) | A price jump a split explains is suggested to the person, and never applied by itself |
 | [0104](0104-prices-stored-on-their-trading-day.md) | A market price is stored on the trading day it is from |
+| [0105](0105-financial-month-is-a-workspace-view-rule.md) | The financial month is a workspace rule that groups money, never a stored period |
 | [0106](0106-a-withdrawal-is-a-sale-only-with-proof.md) | An investment reported as withdrawn is sold only when something proves it |
 | [0108](0108-single-sign-on-returns-to-a-native-app.md) | Single sign-on returns to a native app with a one-time code |
 | [0109](0109-fiscal-documents-through-an-issuer-interface.md) | Fiscal documents are issued through an interface any issuer can implement |
 | [0110](0110-the-national-nfse-system-is-called-only-to-issue.md) | The national NFS-e system is called only for a document someone asked for |
 | [0111](0111-how-an-invoice-becomes-a-dps.md) | How an invoice becomes a DPS |
-| [0112](0112-web-push-notifications.md) | Push notifications reach a person's devices, from the server, behind one switch |
-| [0113](0113-sessions-renew-while-used.md) | A session in use renews itself; one left idle runs out |
-| [0114](0114-login-leads-with-a-passkey.md) | The login screen leads with a passkey on a device that uses one |
-| [0115](0115-dashboard-installments-filter.md) | The dashboard can count spending with or without installments |
-| [0116](0116-budget-pace.md) | A budget says whether it is on track for the month |
-| [0117](0117-budget-alerts-at-most-once-a-day.md) | Budget alerts come at the levels an instance sets, at most once a day |
+| [0112](0112-plugin-choice-fields.md) | A plugin's connection form can offer a choice, and the plugin only gets one it offers |
+| [0113](0113-fixed-income-filled-in-from-its-rate.md) | A fixed-income holding's days before its first value are filled in from its rate, on request |
+| [0114](0114-plugin-widgets-run-locked-in-the-browser.md) | A plugin's widget runs in the browser, locked away from the page |
+| [0115](0115-plugins-from-a-folder-on-the-server.md) | Plugins can come from a folder on the server, standing in for the public version until disabled |
+| [0116](0116-web-push-notifications.md) | Push notifications reach a person's devices, from the server, behind one switch |
+| [0117](0117-sessions-renew-while-used.md) | A session in use renews itself; one left idle runs out |
+| [0118](0118-login-leads-with-a-passkey.md) | The login screen leads with a passkey on a device that uses one |
+| [0119](0119-dashboard-installments-filter.md) | The dashboard can count spending with or without installments |
+| [0120](0120-budget-pace.md) | A budget says whether it is on track for the month |
+| [0121](0121-budget-alerts-at-most-once-a-day.md) | Budget alerts come at the levels an instance sets, at most once a day |

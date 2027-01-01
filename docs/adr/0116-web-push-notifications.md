@@ -1,4 +1,4 @@
-# 0112. Push notifications reach a person's devices, from the server, behind one switch
+# 0116. Push notifications reach a person's devices, from the server, behind one switch
 
 - Status: Accepted
 - Date: 2026-12-01

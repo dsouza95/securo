@@ -504,7 +504,7 @@ class SessionJWTStrategy(JWTStrategy[User, uuid.UUID]):
     A token without the claim predates this rule and is refused too.
 
     Each token is also stamped with when it was issued (`iat`): the browser
-    renews a session past half its life (`/api/auth/renew`, ADR 0113), and
+    renews a session past half its life (`/api/auth/renew`, ADR 0117), and
     `iat` and `exp` tell it how far along one is without knowing
     `ACCESS_TOKEN_EXPIRE_MINUTES`.
     """

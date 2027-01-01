@@ -1,5 +1,5 @@
 /**
- * The installments filter on the transactions page (ADR 0115): `?installments=`
+ * The installments filter on the transactions page (ADR 0119): `?installments=`
  * narrows the list like the dashboard's filter, from the URL or the filter menu.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,7 +108,7 @@ beforeEach(() => {
   api.settings.attachments.mockResolvedValue(false)
 })
 
-describe('installments filter (ADR 0115)', () => {
+describe('installments filter (ADR 0119)', () => {
   it('asks the server for installments only when the URL says so, and shows it as a chip', async () => {
     renderWithProviders(<TransactionsPage />, { route: '/transactions?installments=only', path: '/transactions' })
 

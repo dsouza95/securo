@@ -351,7 +351,7 @@ async def list_transactions(
     max_amount: Optional[float] = Query(None, ge=0, description="Filter to transactions with absolute amount <= this value (primary currency)."),
     sort_by: Optional[str] = Query(None, description="Column to sort by (date|amount|description|payee|category|account|type|status|flag_due_date). Default: date desc."),
     sort_dir: str = Query("desc", pattern="^(asc|desc)$"),
-    installments: InstallmentScope = Query("all", description="The dashboard's installments filter (ADR 0115): every row, rows that are not installments (`without`), or installments only (`only`)."),
+    installments: InstallmentScope = Query("all", description="The dashboard's installments filter (ADR 0119): every row, rows that are not installments (`without`), or installments only (`only`)."),
     accounting_mode: Optional[Literal["cash", "accrual"]] = Query(
         None, description="Overrides the instance's card accounting mode for this read"
     ),
@@ -412,7 +412,7 @@ async def transaction_calendar(
     account_id: Optional[uuid.UUID] = Query(None),
     account_ids: Optional[List[uuid.UUID]] = Query(None),
     date_basis: Literal["reporting", "bank"] = Query("reporting"),
-    installments: InstallmentScope = Query("all", description="The dashboard's installments filter (ADR 0115): every row, rows that are not installments (`without`), or installments only (`only`)."),
+    installments: InstallmentScope = Query("all", description="The dashboard's installments filter (ADR 0119): every row, rows that are not installments (`without`), or installments only (`only`)."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),
 ):
@@ -481,7 +481,7 @@ async def export_transactions(
     unread_only: bool = Query(False, description="Export only rows nobody has reviewed yet (issue #636)"),
     reimbursement: Optional[ReimbursementFilter] = Query(None, description="Rows by their place in a reimbursement link: `linked` (either side), `anchor` (has reimbursements linked to it), `counterpart` (is a reimbursement of another row) or `unlinked`"),
     tags: Optional[List[str]] = Query(None),
-    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`) (ADR 0115)."),
+    installments: InstallmentScope = Query("all", description="Every row, rows that are not installments (`without`), or installments only (`only`) (ADR 0119)."),
     transaction_ids: Optional[List[uuid.UUID]] = Query(None, description="If set, exports exactly these rows (scoped to the workspace); other filters are ignored."),
     ctx: WorkspaceContext = Depends(current_workspace),
     session: AsyncSession = Depends(get_async_session),

@@ -1,4 +1,4 @@
-"""The instance's VAPID key pair for web push (ADR 0112).
+"""The instance's VAPID key pair for web push (ADR 0116).
 
 Kept apart from the channel so settings validation and the CLI can use it
 without importing the push library.

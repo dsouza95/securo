@@ -73,9 +73,11 @@ _INVOICE_LINES = [{"description": "Consulting", "quantity": 2, "unit_price": "10
 PLACEHOLDER_CHAT = "Contract test"
 
 BODY_OVERRIDES: dict[tuple[str, str], Callable[[dict], Any]] = {
+    # A fill takes a symbol or a rate, neither required on its own.
+    ("POST", "/api/price-history/assets/{asset_id}/fill"): lambda world: {"symbol": "Contract test"},
     # Layout items are library ids, which a generated string won't match.
     ("PUT", "/api/ui/layouts/{surface}"): lambda world: {"items": [{"id": "overview"}, {"id": "goals"}]},
-    # Only a known push service's URL is kept (ADR 0112).
+    # Only a known push service's URL is kept (ADR 0116).
     ("PUT", "/api/notifications/push/subscription"): lambda world: {
         "endpoint": "https://fcm.googleapis.com/fcm/send/contract",
         "keys": {"p256dh": "key", "auth": "auth"},

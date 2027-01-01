@@ -1,4 +1,4 @@
-"""Push notifications to devices (ADR 0112): who gets them, what they say, and dead devices."""
+"""Push notifications to devices (ADR 0116): who gets them, what they say, and dead devices."""
 import json
 import uuid
 from datetime import datetime, timedelta, timezone

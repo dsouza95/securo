@@ -83,7 +83,7 @@ interface TransactionsFilterBarProps {
   onTypeChange: (value: string) => void
   filterStatus: string
   onStatusChange: (value: string) => void
-  /** The installments filter (ADR 0115). */
+  /** The installments filter (ADR 0119). */
   filterInstallments: InstallmentScope
   onInstallmentsChange: (value: InstallmentScope) => void
   /** Only the rows still waiting to be paid (issue #15). */
@@ -980,7 +980,7 @@ export function TransactionsFilterBar({
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
 
-                {/* Installments (ADR 0115): every row, without them, or only them */}
+                {/* Installments (ADR 0119): every row, without them, or only them */}
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className="gap-2 text-[13px]">
                     <Layers size={14} className="text-muted-foreground" />

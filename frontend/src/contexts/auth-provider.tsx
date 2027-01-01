@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRetryCount((n) => n + 1)
   }, [])
 
-  // A session in use stays signed in (ADR 0113): renew the token past half its
+  // A session in use stays signed in (ADR 0117): renew the token past half its
   // life, on start, when the app comes back into view and now and then while
   // it stays open.
   const signedIn = user !== null

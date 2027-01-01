@@ -50,6 +50,14 @@
     "timezone": "Časové pásmo",
     "timezoneDefault": "Výchozí aplikace ({{zone}})",
     "timezoneHint": "Kalendář, ve kterém tento pracovní prostor vede účty. Zůstatky, rozpočty a splatnosti se v něm mění o půlnoci.",
+    "financialMonth": "Finanční měsíc",
+    "financialMonthLoadError": "Data finančního měsíce se nepodařilo načíst.",
+    "financialMonthHint": "Jak tento prostor seskupuje peníze do měsíců. Transakce si ponechají svá data; mění se jen seskupení, a to pro celou historii.",
+    "financialMonthModeCalendar": "Kalendářní měsíc",
+    "financialMonthModeFixed": "Pevný den",
+    "financialMonthDay": "Začíná v den",
+    "financialMonthShift": "Posunout na předchozí bankovní den, pokud připadne na víkend nebo svátek",
+    "financialMonthPreview": "Aktuální a dva následující měsíce",
     "members": "Členové",
     "addMember": "Přidat člena",
     "addMemberTitle": "Přidat člena",
@@ -101,7 +109,11 @@
     "pendingInvitations": "Čekající pozvánky",
     "invitationExpires": "Vyprší {{date}}",
     "revokeInvitation": "Zrušit pozvánku",
-    "invitationRevoked": "Pozvánka zrušena"
+    "invitationRevoked": "Pozvánka zrušena",
+    "financialMonthHolidays": "Svátky",
+    "financialMonthHolidaysNone": "Pouze víkendy",
+    "financialMonthHolidayRegion": "Stát nebo region",
+    "financialMonthHolidayNational": "Pouze státní svátky"
   },
   "app": {
     "name": "Securo",
@@ -430,6 +442,7 @@
     "allYears": "Všechny roky",
     "emptyYear": "V roce {{year}} nebylo nic vystaveno.",
     "showAllYears": "Zobrazit všechny roky",
+    "openOtherYears": "Otevřené z jiných let: {{count}}",
     "label": {
       "invoice": "Faktura",
       "billTo": "Odběratel",
@@ -928,11 +941,17 @@
     "budgetVsActual": "Rozpočet vs. skutečnost",
     "balanceFlow": "Vývoj zůstatku",
     "balanceFlowVsMedian_above": "Den {{day}}: kumulativní změna je o {{delta}} nad mediánem ({{median}}).",
+    "balanceFlowVsMedian_aboveDated": "Den {{day}} ({{date}}): kumulativní změna je o {{delta}} nad mediánem ({{median}}).",
     "balanceFlowVsMedian_below": "Den {{day}}: kumulativní změna je o {{delta}} pod mediánem ({{median}}).",
+    "balanceFlowVsMedian_belowDated": "Den {{day}} ({{date}}): kumulativní změna je o {{delta}} pod mediánem ({{median}}).",
     "balanceFlowVsMedian_equal": "Den {{day}}: kumulativní změna odpovídá mediánu ({{median}}).",
+    "balanceFlowVsMedian_equalDated": "Den {{day}} ({{date}}): kumulativní změna odpovídá mediánu ({{median}}).",
     "balanceFlowVsMonth_above": "Den {{day}}: kumulativní změna je o {{delta}} vyšší než {{month}} ({{median}}).",
+    "balanceFlowVsMonth_aboveDated": "Den {{day}} ({{date}}): kumulativní změna je o {{delta}} vyšší než {{month}} ({{median}}).",
     "balanceFlowVsMonth_below": "Den {{day}}: kumulativní změna je o {{delta}} nižší než {{month}} ({{median}}).",
+    "balanceFlowVsMonth_belowDated": "Den {{day}} ({{date}}): kumulativní změna je o {{delta}} nižší než {{month}} ({{median}}).",
     "balanceFlowVsMonth_equal": "Den {{day}}: kumulativní změna odpovídá měsíci {{month}} ({{median}}).",
+    "balanceFlowVsMonth_equalDated": "Den {{day}} ({{date}}): kumulativní změna odpovídá měsíci {{month}} ({{median}}).",
     "balanceMedianLegend": "Medián vybraných měsíců",
     "compareMonths": "Porovnat měsíce",
     "selectComparisonMonths": "Vyberte měsíce k porovnání",
@@ -2765,6 +2784,7 @@
     "growthRule": "Pravidlo růstu",
     "marketPrice": "Tržní cena",
     "ticker": "Ticker",
+    "tickerExchange": "Burza",
     "tickerPlaceholder": "např. AAPL, BTC-USD, PETR4.SA",
     "quantity": "Množství",
     "marketPriceSource": "Živý kurz",
@@ -2827,6 +2847,7 @@
     "sourceManual": "Ručně",
     "sourceRule": "Pravidlo",
     "sourceSync": "Synchronizace",
+    "sourceCost": "Náklady",
     "sourcePurchase": "Nákup",
     "valueHistoryBought": "Nakoupeno za {{amount}}",
     "valueHistorySold": "Prodáno za {{amount}}",
@@ -3055,7 +3076,26 @@
     "priceHistoryResultTradesDisagree": "Nic před {{date}} nelze doplnit: ceny tohoto symbolu před tímto datem neodpovídají transakcím pozice. Pokud jsou transakce správné, zdroj nejspíš upravil starší ceny o událost, kterou nehlásí jako split, například emisi s předkupním právem.",
     "performanceIncludesIncome": "Výnosy zahrnují dividendy, úroky a další příjmy zaznamenané u vašich pozic, před zdaněním.",
     "performanceIncomeHint": "Příjmy, které vám pozice vyplatila, se počítají do jejího výnosu. Když se vyplácí dividenda, cena obvykle klesne zhruba o stejnou částku, takže se obojí vyrovná a nevypadá to jako ztráta. Počítají se k ex-dividendovému dni, nebo ke dni výplaty, pokud jste ho nevyplnili. Zaznamenávejte jen příjmy, které vám byly vyplaceny: pokud zůstaly v pozici, její hodnota je už ukazuje.",
-    "performanceBenchmarkIncomeHint": "Akcie a fondy, se kterými porovnáváte, své dividendy také počítají. Mnoho indexů je vynechává, takže mohou vypadat hůř, než jak si opravdu vedly."
+    "performanceBenchmarkIncomeHint": "Akcie a fondy, se kterými porovnáváte, své dividendy také počítají. Mnoho indexů je vynechává, takže mohou vypadat hůř, než jak si opravdu vedly.",
+    "sourceAccrual": "Podle úrokové sazby",
+    "accrualGap": "Žádné hodnoty před {{date}}. Lze je doplnit podle úrokové sazby.",
+    "accrualFilled": "Některé hodnoty byly doplněny podle úrokové sazby.",
+    "accrualFill": "Doplnit podle úrokové sazby",
+    "accrualRemoveConfirm": "Smaže všechny hodnoty této pozice doplněné podle úrokové sazby. Graf se pro tyto dny vrátí k cenám obchodů.",
+    "accrualDialogDescription": "Každý den před prvním zůstatkem banky se dopočítá z něj podle sazby níže. Nic se nedoplní tam, kde výsledek neodpovídá zaplacené ceně.",
+    "fillDialogTitle": "Doplnit dny před přidáním pozic",
+    "fillDialogDescription": "Pozice s tržním symbolem dostane své závěrečné ceny a pozice s pevným výnosem se dopočítá podle úrokové sazby. Nic se nedoplní tam, kde výsledek neodpovídá hodnotám a transakcím pozice.",
+    "accrualGrowsAt": "Úročení",
+    "accrualFixed": "Pevná sazba",
+    "accrualPercent": "% z indexu",
+    "accrualRate": "% ročně",
+    "accrualPlus": "Plus % ročně",
+    "accrualFromConnection": "Tak, jak ji uvádí banka. Opravte ji, pokud smlouva říká něco jiného.",
+    "accrualResultNoRate": "Nejprve zadejte pevnou sazbu nebo % z indexu.",
+    "accrualResultTradesDisagree": "Nic před {{date}} nelze doplnit: při této sazbě dřívější transakce neodpovídají zůstatku banky. Zkontrolujte sazbu. Pokud je správná, banka možná nahlásila dřívější nákup k jinému dni nebo za jinou cenu.",
+    "accrualResultNoData": "Index pro tyto dny se nepodařilo načíst. Zkuste to později.",
+    "accrualIndexesOff": "Indexy jsou na tomto serveru vypnuté, takže lze použít jen pevnou sazbu.",
+    "accrualResultError": "Doplnění se nezdařilo. Zkuste to za minutu znovu."
   },
   "reports": {
     "cashScenario": {
@@ -4296,6 +4336,9 @@
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "nákup {{amount}} dne {{date}}",
         "assetBackfillValues": "{{count}} záznam(ů) hodnoty",
+        "assetBackfillSkipped": "ocenění zachováno ke dni {{dates}}",
+        "assetBackfillRemoved": "nahrazuje uložené hodnoty ke dni {{dates}}",
+        "assetValuesDeleted": "odstraňuje uložené hodnoty ke dni {{dates}}",
         "regenerateGrowth": "znovu vygenerovat historii růstu"
       },
       "routineChange": {
@@ -5038,7 +5081,9 @@
     "planTitle": {
       "install": "Nainstalovat {{name}}?",
       "update": "Aktualizovat {{name}}?",
-      "remove": "Odebrat {{name}}?"
+      "remove": "Odebrat {{name}}?",
+      "use_local": "Použít místní kopii {{name}}?",
+      "disable": "Vypnout místní kopii {{name}}?"
     },
     "planIntro": "Toto se v tomto pracovním prostoru změní:",
     "planFailed": "Nepodařilo se načíst, co by se změnilo.",
@@ -5049,12 +5094,16 @@
     "confirm": {
       "install": "Nainstalovat",
       "update": "Aktualizovat",
-      "remove": "Odebrat"
+      "remove": "Odebrat",
+      "use_local": "Použít místní kopii",
+      "disable": "Vypnout"
     },
     "done": {
       "install": "{{name}} nainstalováno",
       "update": "{{name}} aktualizováno",
-      "remove": "{{name}} odebráno"
+      "remove": "{{name}} odebráno",
+      "use_local": "{{name}} nyní používá místní kopii",
+      "disable": "Místní kopie {{name}} vypnuta"
     },
     "kind": {
       "category_groups_one": "{{count}} skupina",
@@ -5098,7 +5147,8 @@
       },
       "status": {
         "installed": "Nainstalované",
-        "updates": "S aktualizací"
+        "updates": "S aktualizací",
+        "local": "Místní"
       },
       "clear": "Zrušit filtry",
       "trendingHint": "Nejrychleji rostoucí vzhledem ke své velikosti",
@@ -5201,6 +5251,7 @@
     },
     "code": {
       "runsCode": "Tento plugin spouští kód na vašem serveru, oddělený od Securo a vašich dat. Securo pluginy nekontroluje: instalujte jen kód, kterému důvěřujete.",
+      "runsInBrowser": "Spouští také kód ve vašem prohlížeči, aby vykreslil své widgety. Tento kód nemá přístup k této stránce, k vašemu přihlášení ani k internetu.",
       "network": "Připojuje se k",
       "noNetwork": "Ničemu: žádná data neopouštějí váš server.",
       "access": "Používá v tomto pracovním prostoru",
@@ -5313,6 +5364,9 @@
       "fileAccepts": "{{types}}, do {{size}} KB",
       "fileAny": "Jakýkoli soubor, do {{size}} KB",
       "currentFile": "aktuální: {{name}}",
+      "choicePlaceholder": "Vyberte možnost",
+      "choiceNone": "Žádná",
+      "choiceGone": "Možnost vybraná pro „{{field}}“ už není v nabídce. Vyberte znovu.",
       "fileSaved": "soubor je uložen",
       "fileWrongType": "{{name}} není soubor {{types}}.",
       "fileTooBig": "{{name}} je větší než {{size}} KB.",
@@ -5327,7 +5381,35 @@
       "serviceError": "Služba nahlásila chybu: {{message}}"
     },
     "onlyForBusiness": "Pouze firemní pracovní prostory",
-    "onlyForPersonal": "Pouze osobní pracovní prostory"
+    "onlyForPersonal": "Pouze osobní pracovní prostory",
+    "local": {
+      "mark": "Místní",
+      "markHint": "Ze složky na tomto serveru, ne z katalogu",
+      "available": "Místní kopie k dispozici",
+      "off": "Vypnuto",
+      "use": "Použít místní kopii",
+      "disable": "Vypnout místní kopii",
+      "installPublic": "Nainstalovat veřejnou verzi",
+      "inUse": "Tento prostor používá místní kopii. Po vypnutí se vrátí k verzi {{version}}.",
+      "inUseAlone": "Tento prostor používá místní kopii. Vypnutím se plugin zastaví a jeho připojení zůstanou.",
+      "newerPublic": "V katalogu je verze {{version}}.",
+      "isOff": "Tento plugin je vypnutý. Jeho připojení a nastavení zůstávají.",
+      "folderGone": "Jeho složku na tomto serveru nelze přečíst. Nainstalovaná kopie zůstává, jak je.",
+      "problems": "Složky, které nelze použít jako pluginy",
+      "directory": "Složka místních pluginů",
+      "localOff": "Místní, vypnuto",
+      "paused": "Pozastaveno",
+      "pausedOff": "Jeho plugin je vypnutý.",
+      "pausedWaiting": "Používaná verze ho nepodporuje. Obnoví se s verzí, která ano.",
+      "plan": {
+        "use": "Tento prostor bude používat kopii ze složky tohoto serveru, verze {{version}}.",
+        "off": "Plugin v tomto prostoru přestane běžet. Připojení, nastavení, kategorie a pravidla zůstanou a pravidla budou dál fungovat.",
+        "back": "Tento prostor se vrátí k verzi {{version}}. Data, která místní kopie uložila, zůstanou, jak jsou.",
+        "waiting": "Připojení, která se pozastaví a zůstanou: {{count}}",
+        "lost": "Verzi {{version}} nelze obnovit: už není na tomto serveru ani v katalogu."
+      },
+      "failed": "Pluginy ze složky tohoto serveru se nepodařilo načíst."
+    }
   },
   "library": {
     "title": "Knihovna",
@@ -6163,6 +6245,16 @@
     "taxPlaceholder": "0 nebo 15 %",
     "rateNeedsAmount": "Nejprve zadejte částku, aby šla daň spočítat.",
     "rateWorksOut": "{{rate}} → {{tax}}"
+  },
+  "customWidget": {
+    "broken": "Tento widget narazil na problém, proto zde místo něj vidíte jeho data.",
+    "hung": "Tento widget přestal reagovat, proto zde místo něj vidíte jeho data.",
+    "private": "Hodnoty jsou skryté a widget pluginu své hodnoty skrýt neumí. Místo něj zde vidíte jeho data.",
+    "showAnyway": "Přesto zobrazit",
+    "asData": "Zobrazit jako data",
+    "asWidget": "Zobrazit jako widget",
+    "updated": "Tento plugin byl aktualizován. Dokud ho znovu nenačtete, vidíte starou verzi a její stará čísla. Opětovné načtení smaže, co jste zadali.",
+    "reload": "Znovu načíst widget"
   },
   "fiscalDocuments": {
     "title": "Daňové doklady",

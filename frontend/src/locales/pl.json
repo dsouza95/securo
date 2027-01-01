@@ -50,6 +50,14 @@
     "timezone": "Strefa czasowa",
     "timezoneDefault": "Domyślna aplikacji ({{zone}})",
     "timezoneHint": "Kalendarz, w którym ten workspace prowadzi księgi. Salda, budżety i terminy zmieniają się tam o północy.",
+    "financialMonth": "Miesiąc finansowy",
+    "financialMonthLoadError": "Nie udało się wczytać dat miesiąca finansowego.",
+    "financialMonthHint": "Jak ta przestrzeń grupuje pieniądze w miesiące. Transakcje zachowują swoje daty; zmienia się tylko grupowanie, dla całej historii.",
+    "financialMonthModeCalendar": "Miesiąc kalendarzowy",
+    "financialMonthModeFixed": "Stały dzień",
+    "financialMonthDay": "Zaczyna się w dniu",
+    "financialMonthShift": "Przesuń na poprzedni dzień roboczy banku, jeśli wypada w weekend lub święto",
+    "financialMonthPreview": "Bieżący i dwa kolejne miesiące",
     "members": "Członkowie",
     "addMember": "Dodaj członka",
     "addMemberTitle": "Dodaj członka",
@@ -101,7 +109,11 @@
     "pendingInvitations": "Oczekujące zaproszenia",
     "invitationExpires": "Wygasa {{date}}",
     "revokeInvitation": "Wycofaj zaproszenie",
-    "invitationRevoked": "Zaproszenie wycofane"
+    "invitationRevoked": "Zaproszenie wycofane",
+    "financialMonthHolidays": "Święta",
+    "financialMonthHolidaysNone": "Tylko weekendy",
+    "financialMonthHolidayRegion": "Stan lub region",
+    "financialMonthHolidayNational": "Tylko święta państwowe"
   },
   "app": {
     "name": "Securo",
@@ -426,6 +438,7 @@
     "allYears": "All years",
     "emptyYear": "W roku {{year}} nic nie wystawiono.",
     "showAllYears": "Show all years",
+    "openOtherYears": "Otwarte z innych lat: {{count}}",
     "label": {
       "invoice": "Invoice",
       "billTo": "Bill to",
@@ -910,11 +923,17 @@
     "budgetVsActual": "Budżet a realizacja",
     "balanceFlow": "Ewolucja salda",
     "balanceFlowVsMedian_above": "Dzień {{day}}: skumulowana zmiana jest o {{delta}} powyżej mediany ({{median}}).",
+    "balanceFlowVsMedian_aboveDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest o {{delta}} powyżej mediany ({{median}}).",
     "balanceFlowVsMedian_below": "Dzień {{day}}: skumulowana zmiana jest o {{delta}} poniżej mediany ({{median}}).",
+    "balanceFlowVsMedian_belowDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest o {{delta}} poniżej mediany ({{median}}).",
     "balanceFlowVsMedian_equal": "Dzień {{day}}: skumulowana zmiana jest równa medianie ({{median}}).",
+    "balanceFlowVsMedian_equalDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest równa medianie ({{median}}).",
     "balanceFlowVsMonth_above": "Dzień {{day}}: skumulowana zmiana jest o {{delta}} większa niż w {{month}} ({{median}}).",
+    "balanceFlowVsMonth_aboveDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest o {{delta}} większa niż w {{month}} ({{median}}).",
     "balanceFlowVsMonth_below": "Dzień {{day}}: skumulowana zmiana jest o {{delta}} mniejsza niż w {{month}} ({{median}}).",
+    "balanceFlowVsMonth_belowDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest o {{delta}} mniejsza niż w {{month}} ({{median}}).",
     "balanceFlowVsMonth_equal": "Dzień {{day}}: skumulowana zmiana jest równa zmianie w {{month}} ({{median}}).",
+    "balanceFlowVsMonth_equalDated": "Dzień {{day}} ({{date}}): skumulowana zmiana jest równa zmianie w {{month}} ({{median}}).",
     "balanceMedianLegend": "Mediana wybranych miesięcy",
     "compareMonths": "Porównaj miesiące",
     "selectComparisonMonths": "Wybierz miesiące do porównania",
@@ -2722,6 +2741,7 @@
     "growthRule": "Reguła wzrostu",
     "marketPrice": "Cena rynkowa",
     "ticker": "Ticker",
+    "tickerExchange": "Giełda",
     "tickerPlaceholder": "np. AAPL, BTC-USD, PETR4.SA",
     "quantity": "Ilość",
     "marketPriceSource": "Notowanie na żywo",
@@ -2784,6 +2804,7 @@
     "sourceManual": "Ręczne",
     "sourceRule": "Reguła",
     "sourceSync": "Synchronizacja",
+    "sourceCost": "Koszt",
     "sourcePurchase": "Zakup",
     "valueHistoryBought": "Kupiono za {{amount}}",
     "valueHistorySold": "Sprzedano za {{amount}}",
@@ -3014,7 +3035,26 @@
     "priceHistoryResultTradesDisagree": "Nie można uzupełnić niczego przed {{date}}: ceny tego symbolu sprzed tej daty nie zgadzają się z transakcjami pozycji. Jeśli transakcje są poprawne, źródło prawdopodobnie skorygowało starsze ceny o zdarzenie, którego nie podaje jako podziału, na przykład emisję z prawem poboru.",
     "performanceIncludesIncome": "Stopy zwrotu obejmują dywidendy, odsetki i inne przychody zapisane przy Twoich pozycjach, przed opodatkowaniem.",
     "performanceIncomeHint": "Przychody, które wypłaciła Ci pozycja, liczą się do jej stopy zwrotu. Gdy wypłacana jest dywidenda, cena zwykle spada o mniej więcej tę samą kwotę, więc jedno równoważy drugie i nie wygląda to na stratę. Liczą się w dniu bez prawa do dywidendy albo w dniu wypłaty, jeśli go nie podano. Zapisuj tylko przychody, które Ci wypłacono: jeśli zostały w pozycji, jej wartość już je pokazuje.",
-    "performanceBenchmarkIncomeHint": "Akcje i fundusze, z którymi porównujesz, też uwzględniają swoje dywidendy. Wiele indeksów je pomija, więc mogą wyglądać gorzej, niż było naprawdę."
+    "performanceBenchmarkIncomeHint": "Akcje i fundusze, z którymi porównujesz, też uwzględniają swoje dywidendy. Wiele indeksów je pomija, więc mogą wyglądać gorzej, niż było naprawdę.",
+    "sourceAccrual": "Według oprocentowania",
+    "accrualGap": "Brak wartości przed {{date}}. Można je uzupełnić według oprocentowania.",
+    "accrualFilled": "Niektóre wartości uzupełniono według oprocentowania.",
+    "accrualFill": "Uzupełnij według oprocentowania",
+    "accrualRemoveConfirm": "Usuwa wszystkie wartości tej pozycji uzupełnione według oprocentowania. Wykres wróci dla tych dni do cen transakcji.",
+    "accrualDialogDescription": "Każdy dzień przed pierwszym saldem banku jest wyliczany z niego według oprocentowania poniżej. Nic nie zostanie uzupełnione tam, gdzie wynik nie zgadza się z zapłaconą ceną.",
+    "fillDialogTitle": "Uzupełnij dni sprzed dodania pozycji",
+    "fillDialogDescription": "Pozycja z symbolem rynkowym otrzymuje ceny zamknięcia, a instrument o stałym dochodzie jest wyliczany według oprocentowania. Nic nie zostanie uzupełnione tam, gdzie wynik nie zgadza się z wartościami i transakcjami samej pozycji.",
+    "accrualGrowsAt": "Rodzaj oprocentowania",
+    "accrualFixed": "Stałe oprocentowanie",
+    "accrualPercent": "% indeksu",
+    "accrualRate": "% rocznie",
+    "accrualPlus": "Plus % rocznie",
+    "accrualFromConnection": "Tak, jak podaje bank. Popraw, jeśli umowa mówi co innego.",
+    "accrualResultNoRate": "Najpierw podaj stałe oprocentowanie lub % indeksu.",
+    "accrualResultTradesDisagree": "Nie można uzupełnić niczego przed {{date}}: przy tym oprocentowaniu wcześniejsze transakcje nie zgadzają się z saldem banku. Sprawdź oprocentowanie. Jeśli jest poprawne, bank mógł podać wcześniejszy zakup z innym dniem lub po innej cenie.",
+    "accrualResultNoData": "Nie udało się wczytać indeksu dla tych dni. Spróbuj ponownie później.",
+    "accrualIndexesOff": "Indeksy są wyłączone na tym serwerze, więc można użyć tylko stałego oprocentowania.",
+    "accrualResultError": "Nie udało się uzupełnić. Spróbuj ponownie za minutę."
   },
   "reports": {
     "cashScenario": {
@@ -4222,6 +4262,9 @@
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "zakup {{amount}} dnia {{date}}",
         "assetBackfillValues": "{{count}} wycena(y)",
+        "assetBackfillSkipped": "zachowano wycenę z dnia {{dates}}",
+        "assetBackfillRemoved": "zastępuje zapisane wartości z dnia {{dates}}",
+        "assetValuesDeleted": "usuwa zapisane wartości z dnia {{dates}}",
         "regenerateGrowth": "ponownie wygeneruj historię wzrostu"
       },
       "routineChange": {
@@ -4990,7 +5033,9 @@
     "planTitle": {
       "install": "Zainstalować {{name}}?",
       "update": "Zaktualizować {{name}}?",
-      "remove": "Usunąć {{name}}?"
+      "remove": "Usunąć {{name}}?",
+      "use_local": "Użyć kopii lokalnej {{name}}?",
+      "disable": "Wyłączyć kopię lokalną {{name}}?"
     },
     "planIntro": "Oto co zmieni się w tym obszarze roboczym:",
     "planFailed": "Nie udało się wczytać, co by się zmieniło.",
@@ -5001,12 +5046,16 @@
     "confirm": {
       "install": "Zainstaluj",
       "update": "Zaktualizuj",
-      "remove": "Usuń"
+      "remove": "Usuń",
+      "use_local": "Użyj kopii lokalnej",
+      "disable": "Wyłącz"
     },
     "done": {
       "install": "Zainstalowano {{name}}",
       "update": "Zaktualizowano {{name}}",
-      "remove": "Usunięto {{name}}"
+      "remove": "Usunięto {{name}}",
+      "use_local": "{{name}} używa teraz kopii lokalnej",
+      "disable": "Kopia lokalna {{name}} wyłączona"
     },
     "kind": {
       "category_groups_one": "{{count}} grupa",
@@ -5050,7 +5099,8 @@
       },
       "status": {
         "installed": "Zainstalowane",
-        "updates": "Z aktualizacją"
+        "updates": "Z aktualizacją",
+        "local": "Lokalna"
       },
       "clear": "Wyczyść filtry",
       "trendingHint": "Najszybciej rosnące względem swojej wielkości",
@@ -5153,6 +5203,7 @@
     },
     "code": {
       "runsCode": "Ta wtyczka uruchamia kod na Twoim serwerze, odizolowany od Securo i Twoich danych. Securo nie weryfikuje wtyczek: instaluj tylko kod, któremu ufasz.",
+      "runsInBrowser": "Uruchamia też kod w Twojej przeglądarce, aby narysować swoje widżety. Ten kod nie ma dostępu do tej strony, Twojej sesji ani internetu.",
       "network": "Łączy się z",
       "noNetwork": "Niczym: żadne dane nie opuszczają Twojego serwera.",
       "access": "Używa w tym obszarze roboczym",
@@ -5265,6 +5316,9 @@
       "fileAccepts": "{{types}}, do {{size}} KB",
       "fileAny": "Dowolny plik, do {{size}} KB",
       "currentFile": "obecny: {{name}}",
+      "choicePlaceholder": "Wybierz opcję",
+      "choiceNone": "Brak",
+      "choiceGone": "Opcja wybrana dla „{{field}}” nie jest już dostępna. Wybierz ponownie.",
       "fileSaved": "plik jest zapisany",
       "fileWrongType": "{{name}} nie jest plikiem {{types}}.",
       "fileTooBig": "{{name}} ma więcej niż {{size}} KB.",
@@ -5279,7 +5333,35 @@
       "serviceError": "Usługa zgłosiła błąd: {{message}}"
     },
     "onlyForBusiness": "Tylko firmowe obszary robocze",
-    "onlyForPersonal": "Tylko osobiste obszary robocze"
+    "onlyForPersonal": "Tylko osobiste obszary robocze",
+    "local": {
+      "mark": "Lokalna",
+      "markHint": "Z folderu na tym serwerze, nie z katalogu",
+      "available": "Dostępna kopia lokalna",
+      "off": "Wyłączona",
+      "use": "Użyj kopii lokalnej",
+      "disable": "Wyłącz kopię lokalną",
+      "installPublic": "Zainstaluj wersję publiczną",
+      "inUse": "Ten obszar roboczy używa kopii lokalnej. Jej wyłączenie przywraca wersję {{version}}.",
+      "inUseAlone": "Ten obszar roboczy używa kopii lokalnej. Jej wyłączenie zatrzymuje wtyczkę i zachowuje połączenia.",
+      "newerPublic": "W katalogu jest wersja {{version}}.",
+      "isOff": "Ta wtyczka jest wyłączona. Jej połączenia i ustawienia są zachowane.",
+      "folderGone": "Nie można odczytać jej folderu na tym serwerze. Zainstalowana kopia pozostaje bez zmian.",
+      "problems": "Foldery, których nie można użyć jako wtyczek",
+      "directory": "Folder wtyczek lokalnych",
+      "localOff": "Lokalna, wyłączona",
+      "paused": "Wstrzymane",
+      "pausedOff": "Wtyczka jest wyłączona.",
+      "pausedWaiting": "Używana wersja go nie obsługuje. Wznowi się z wersją, która je obsługuje.",
+      "plan": {
+        "use": "Ten obszar roboczy będzie używać kopii z folderu tego serwera, wersja {{version}}.",
+        "off": "Wtyczka przestaje działać w tym obszarze roboczym. Połączenia, ustawienia, kategorie i reguły zostają, a reguły nadal działają.",
+        "back": "Ten obszar roboczy wraca do wersji {{version}}. Dane zapisane przez kopię lokalną pozostają bez zmian.",
+        "waiting": "Połączenia wstrzymane i zachowane: {{count}}",
+        "lost": "Nie można przywrócić wersji {{version}}: nie ma jej już na tym serwerze ani w katalogu."
+      },
+      "failed": "Nie udało się wczytać wtyczek z folderu tego serwera."
+    }
   },
   "library": {
     "title": "Biblioteka",
@@ -6115,6 +6197,16 @@
     "taxPlaceholder": "0 lub 15%",
     "rateNeedsAmount": "Najpierw wpisz kwotę, aby obliczyć podatek.",
     "rateWorksOut": "{{rate}} → {{tax}}"
+  },
+  "customWidget": {
+    "broken": "Ten widżet napotkał problem, więc zamiast niego widzisz jego dane.",
+    "hung": "Ten widżet przestał odpowiadać, więc zamiast niego widzisz jego dane.",
+    "private": "Wartości są ukryte, a widżet wtyczki nie potrafi ukryć swoich. Zamiast niego widzisz jego dane.",
+    "showAnyway": "Pokaż mimo to",
+    "asData": "Pokaż jako dane",
+    "asWidget": "Pokaż jako widżet",
+    "updated": "Ta wtyczka została zaktualizowana. Do czasu ponownego wczytania widać starą wersję i jej stare liczby. Ponowne wczytanie usunie to, co wpisano.",
+    "reload": "Wczytaj widżet ponownie"
   },
   "fiscalDocuments": {
     "title": "Dokumenty fiskalne",

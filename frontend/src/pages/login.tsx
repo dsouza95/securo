@@ -64,7 +64,7 @@ export default function LoginPage() {
   const [available2faMethods, setAvailable2faMethods] = useState<Array<'totp' | 'passkey'>>(['totp'])
   const [selected2faMethod, setSelected2faMethod] = useState<'totp' | 'passkey'>('totp')
   const conditionalPasskeyAbortRef = useRef<AbortController | null>(null)
-  // This device last signed in with a passkey: lead with it (ADR 0114).
+  // This device last signed in with a passkey: lead with it (ADR 0118).
   const [preferPasskey] = useState(passkeyFirst)
   // Asked once per visit to the page, before the quieter autofill offer.
   const [passkeyOnOpen, setPasskeyOnOpen] = useState(askForPasskeyOnOpen)

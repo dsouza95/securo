@@ -11,7 +11,7 @@ until they do. Existing accounts are stamped now, except the ones that never
 had a typed password: the shells of removed accounts and the accounts an
 identity provider created.
 
-This fork shipped its push_subscriptions as revision 136, now 184. A database
+This fork shipped its push_subscriptions as revision 136, now 187. A database
 that ran it is stamped 136 without user_quotas, so alembic never creates that
 table and comes here next: it is created now (ADR 0010).
 

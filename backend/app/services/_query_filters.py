@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from app.services.viewer_currency import ViewerCurrency
 
 
-#: Which rows a dashboard total reads by installments (ADR 0115): every row,
+#: Which rows a dashboard total reads by installments (ADR 0119): every row,
 #: the ones that are not an installment of a purchase, or only those that are.
 InstallmentScope = Literal["all", "without", "only"]
 

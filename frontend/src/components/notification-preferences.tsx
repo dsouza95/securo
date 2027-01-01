@@ -22,7 +22,7 @@ const IN_APP = 'in_app'
 const WEB_PUSH = 'web_push'
 const CHANNELS = [IN_APP, WEB_PUSH] as const
 
-/** Push on this device: the browser subscribes, the server learns where to send (ADR 0112). */
+/** Push on this device: the browser subscribes, the server learns where to send (ADR 0116). */
 function PushDevice({ onChange }: { onChange: () => void }) {
   const { t } = useTranslation()
   const [state, setState] = useState<PushState>(pushState)

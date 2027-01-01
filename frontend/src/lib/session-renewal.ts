@@ -1,7 +1,7 @@
 import { auth } from '@/lib/api'
 
 /**
- * A session in use stays signed in (ADR 0113). A session token lasts
+ * A session in use stays signed in (ADR 0117). A session token lasts
  * `ACCESS_TOKEN_EXPIRE_MINUTES` from when it was issued; past half of that,
  * the app swaps it for a new one. A token left unused still runs out.
  */

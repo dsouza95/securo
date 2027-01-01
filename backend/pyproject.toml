@@ -67,7 +67,7 @@ dependencies = [
     # so installs on local storage pay nothing at runtime (ADR 0019).
     "aiobotocore>=2.21.0",
     # Push notifications to installed browsers and the iOS Home Screen app.
-    # Only imported when WEB_PUSH_ENABLED (ADR 0112).
+    # Only imported when WEB_PUSH_ENABLED (ADR 0116).
     "pywebpush>=2.0.0",
     # The plugin runner installs each plugin's lockfile with
     # `sys.executable -m pip` (plugin_runner/store.py). The image's venv is

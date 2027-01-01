@@ -62,7 +62,7 @@ async def get_transaction_calendar(
     occurrences. Virtual rows are never persisted; they only affect the daily
     projected ending balance returned by this read endpoint.
 
-    ``installments`` (the dashboard's filter, ADR 0115) narrows the rows and
+    ``installments`` (the dashboard's filter, ADR 0119) narrows the rows and
     the day totals; the balances keep every row, as balances do everywhere.
     """
     if month is None:

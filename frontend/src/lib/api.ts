@@ -4,6 +4,7 @@ import type { LayoutItem } from '@/lib/library'
 import { normalizeBudgetComparisonRows } from '@/lib/budget-settings-utils'
 import type { AxiosResponse } from 'axios'
 import { markDataChanged } from '@/lib/data-changed'
+import type { FinancialMonthRule, FinancialMonthWindow } from '@/lib/financial-month'
 import type { NumberFormat, DateFormat } from '@/lib/format'
 import type {
   AppNotificationKind,
@@ -105,11 +106,13 @@ import type {
   RulePack,
   RulePackRemoval,
   InstalledPlugin,
+  LocalPlugins,
   PluginConnection,
   PluginFileValue,
   PluginAction,
   PluginCatalogEntry,
   PluginPlan,
+  PluginSource,
   PluginDetail,
   RuleImportResponse,
   RulePreviewResponse,
@@ -195,6 +198,7 @@ import type {
   DocumentKind,
   DocumentReceiptTransaction,
   PortfolioInvestedPoint,
+  AccrualRate,
   PriceHistoryFillResult,
   PriceHistoryGaps,
 } from '@/types'
@@ -288,7 +292,13 @@ export const workspaces = {
     id: string,
     payload: Partial<
       Pick<Workspace, 'name' | 'icon' | 'color' | 'default_currency' | 'locale'>
-    > & { tax_jurisdiction?: string | null; timezone?: string | null },
+    > & {
+      tax_jurisdiction?: string | null
+      timezone?: string | null
+      financial_month_mode?: Workspace['financial_month_mode']
+      financial_month_day?: number | null
+      financial_month_shift_to_banking_day?: boolean | null
+    },
   ): Promise<Workspace> => {
     const { data } = await api.patch(`/workspaces/${id}`, payload)
     return data
@@ -396,7 +406,7 @@ export const auth = {
     const { data } = await api.get('/users/me')
     return data
   },
-  /** A fresh token for the session in use (ADR 0113). */
+  /** A fresh token for the session in use (ADR 0117). */
   renew: async (): Promise<{ access_token: string; token_type: string }> => {
     const { data } = await api.post('/auth/renew', undefined, readOnly)
     return data
@@ -859,7 +869,7 @@ export const mortgagePayments = {
 // Transactions
 export const transactions = {
   list: async (params?: {
-    /** The dashboard's installments filter (ADR 0115). */
+    /** The dashboard's installments filter (ADR 0119). */
     installments?: InstallmentScope
     account_id?: string
     account_ids?: string[]
@@ -911,7 +921,7 @@ export const transactions = {
     account_id?: string
     account_ids?: string[]
     date_basis?: 'reporting' | 'bank'
-    /** The dashboard's installments filter (ADR 0115). */
+    /** The dashboard's installments filter (ADR 0119). */
     installments?: InstallmentScope
   }): Promise<TransactionCalendarResponse> => {
     const { data } = await api.get('/transactions/calendar', {
@@ -1140,7 +1150,7 @@ export const transactions = {
     return data
   },
   export: async (params?: {
-    /** The installments filter (ADR 0115). */
+    /** The installments filter (ADR 0119). */
     installments?: InstallmentScope
     account_id?: string
     account_ids?: string[]
@@ -2012,6 +2022,11 @@ export const assets = {
     const { data } = await api.post(`/assets/${id}/values`, value)
     return data
   },
+  // Sets that day's value, where addValue would put a second one next to it.
+  setDayValue: async (id: string, value: { amount: number; date: string }): Promise<AssetValue> => {
+    const { data } = await api.post(`/assets/${id}/values`, value, { params: { replace_day: true } })
+    return data
+  },
   archiveBatch: async (
     assetIds: string[],
     isArchived = true,
@@ -2028,6 +2043,10 @@ export const assets = {
       purchase_date?: string
       purchase_price?: number
       values?: { date: string; amount: number }[]
+      force?: boolean
+      lots?: { date: string; amount: number }[]
+      overwrite_purchase_fields?: boolean
+      replace_valuations?: boolean
     },
   ): Promise<{ asset: Asset; values_created: number }> => {
     const { data } = await api.post(`/assets/${id}/backfill`, payload)
@@ -2720,6 +2739,31 @@ export interface EmailState {
 
 export type EmailTemplateSets = Pick<EmailState, 'templates' | 'first_access_templates'>
 
+export const financialMonths = {
+  /** The calendars a rule can avoid; unlike the recurring route, open with that module off. */
+  holidayCalendars: async (): Promise<HolidayCalendarCountry[]> => {
+    const { data } = await api.get('/financial-months/holiday-calendars')
+    return data
+  },
+  /**
+   * The financial months a rule produces over a range of years (ADR 0105). The
+   * answer depends on the rule alone, so the server and the browser both keep it.
+   */
+  window: async (rule: FinancialMonthRule, fromYear: number, toYear: number): Promise<FinancialMonthWindow> => {
+    const { data } = await api.get('/financial-months', {
+      params: {
+        mode: rule.mode,
+        day: rule.day,
+        shift_to_banking_day: rule.shiftToBankingDay,
+        holiday_calendar: rule.holidayCalendar ?? undefined,
+        from_year: fromYear,
+        to_year: toYear,
+      },
+    })
+    return data
+  },
+}
+
 export const timezones = {
   list: async (): Promise<{ default: string; available: string[] }> => {
     const { data } = await api.get('/timezones')
@@ -2900,7 +2944,7 @@ export const notifications = {
   markAllRead: async (): Promise<void> => {
     await api.post('/notifications/read-all', undefined, readOnly)
   },
-  // Only mounted when info.features.web_push === true (ADR 0112).
+  // Only mounted when info.features.web_push === true (ADR 0116).
   push: {
     config: async (): Promise<{ public_key: string }> => {
       const { data } = await api.get('/notifications/push')
@@ -2959,8 +3003,10 @@ export const priceHistory = {
     const { data } = await api.get('/price-history/gaps')
     return data
   },
-  fill: async (assetId: string, symbol: string): Promise<PriceHistoryFillResult> => {
-    const { data } = await api.post(`/price-history/assets/${assetId}/fill`, { symbol })
+  /** Fill from a market symbol's closes or, for fixed income, from its rate. */
+  fill: async (assetId: string, source: string | AccrualRate): Promise<PriceHistoryFillResult> => {
+    const body = typeof source === 'string' ? { symbol: source } : { rate: source }
+    const { data } = await api.post(`/price-history/assets/${assetId}/fill`, body)
     return data
   },
   remove: async (assetId: string): Promise<{ removed: number }> => {
@@ -3104,26 +3150,38 @@ export const plugins = {
     const { data } = await api.get('/plugins')
     return data
   },
+  /** The text of a script an installed plugin draws its widgets with, by its checksum (ADR 0114). */
+  script: async (sha256: string, signal?: AbortSignal): Promise<string> => {
+    const { data } = await api.get(`/plugins/scripts/${sha256}`, { responseType: 'text', signal })
+    return data
+  },
   /** The catalog: fetched from the index now, so only call it when the user asks or a plugin's icon is on screen (ADR 0026). */
   catalog: async (): Promise<PluginCatalogEntry[]> => {
     const { data } = await api.get('/plugins/catalog')
     return data
   },
-  /** One plugin with its README and contents: fetched from the catalog when it's opened. */
+  /** The plugins in folders on the server: never a request beyond it. */
+  local: async (): Promise<LocalPlugins> => {
+    const { data } = await api.get('/plugins/local')
+    return data
+  },
+  /** One plugin with its README and contents: read from the catalog, or its folder, when it's opened. */
   details: async (pluginId: string): Promise<PluginDetail> => {
     const { data } = await api.get(`/plugins/${pluginId}`)
     return data
   },
-  plan: async (pluginId: string, action: PluginAction): Promise<PluginPlan> => {
-    const { data } = await api.get(`/plugins/${pluginId}/plan`, { params: { action } })
+  /** `source` says which copy to install, when both the catalog and a folder have the plugin. */
+  plan: async (pluginId: string, action: PluginAction, source?: PluginSource): Promise<PluginPlan> => {
+    const { data } = await api.get(`/plugins/${pluginId}/plan`, { params: { action, source } })
     return data
   },
   /** Applies the plan the user saw; the server answers 409 if it changed since. */
-  apply: async (pluginId: string, plan: PluginPlan): Promise<PluginPlan> => {
+  apply: async (pluginId: string, plan: PluginPlan, source?: PluginSource): Promise<PluginPlan> => {
     const { data } = await api.post(`/plugins/${pluginId}/apply`, {
       action: plan.action,
       commit: plan.commit,
       token: plan.token,
+      source,
     })
     return data
   },

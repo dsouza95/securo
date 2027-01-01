@@ -24,7 +24,7 @@ os.environ["CREDENTIALS_DIRECTORY"] = ""
 # tests/test_fiscal_issuers.py checks the app without them.
 os.environ["FISCAL_DOCUMENTS_ENABLED"] = "true"
 # Push notifications on, as agents, so their routes and channel are mounted and
-# covered by the route sweeps (ADR 0112). The key is made up for this run.
+# covered by the route sweeps (ADR 0116). The key is made up for this run.
 os.environ.setdefault("WEB_PUSH_ENABLED", "true")
 os.environ.setdefault("VAPID_SUBJECT", "mailto:tests@example.com")
 if "VAPID_PRIVATE_KEY" not in os.environ:

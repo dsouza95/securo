@@ -5,7 +5,7 @@ are the message. Any other is a `Channel` in `_CHANNELS`, and nothing in
 `notification_service` knows which: it says a notification asks for attention,
 `queue` writes one delivery per channel the person wants it on, and `deliver`
 sends them. With no channel registered both do nothing. Web push is the one
-shipped (ADR 0112).
+shipped (ADR 0116).
 """
 from __future__ import annotations
 

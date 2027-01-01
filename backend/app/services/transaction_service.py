@@ -845,7 +845,7 @@ async def get_transactions(
     if flagged_only or flag_due is not None:
         base_query = base_query.where(_flagged_in_workspace(workspace_id, flag_due))
     if installments != "all":
-        # The dashboard's installments filter (ADR 0115).
+        # The dashboard's installments filter (ADR 0119).
         base_query = base_query.where(*installment_scope_filter(installments))
     if unpaid_only:
         base_query = base_query.where(Transaction.is_paid.is_(False))

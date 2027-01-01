@@ -1,4 +1,4 @@
-"""A session in use renews itself (ADR 0113)."""
+"""A session in use renews itself (ADR 0117)."""
 import time
 from datetime import datetime, timezone
 

@@ -1,4 +1,4 @@
-"""Push notifications to browsers and the installed app (ADR 0112).
+"""Push notifications to browsers and the installed app (ADR 0116).
 
 A channel of `notification_channels`, registered only with WEB_PUSH_ENABLED:
 this module, and the push library it imports, are never loaded otherwise.
@@ -192,7 +192,7 @@ def _date(value: Any, language: str) -> str:
 
 
 def _budgets(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """The budgets one alert says (ADR 0117); one budget for rows from before it."""
+    """The budgets one alert says (ADR 0121); one budget for rows from before it."""
     budgets = data.get("budgets")
     return budgets if isinstance(budgets, list) else [data]
 

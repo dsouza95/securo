@@ -50,6 +50,14 @@
     "timezone": "Időzóna",
     "timezoneDefault": "Alkalmazás alapértelmezése ({{zone}})",
     "timezoneHint": "Ennek a naptárnak megfelelően vezeti a munkaterület a könyveit. Az egyenlegek, költségkeretek és határidők az ottani éjfélkor fordulnak.",
+    "financialMonth": "Pénzügyi hónap",
+    "financialMonthLoadError": "A pénzügyi hónap dátumait nem sikerült betölteni.",
+    "financialMonthHint": "Hogyan csoportosítja ez a munkaterület a pénzt hónapokba. A tranzakciók megtartják dátumukat; csak a csoportosítás változik, a teljes előzményre.",
+    "financialMonthModeCalendar": "Naptári hónap",
+    "financialMonthModeFixed": "Fix nap",
+    "financialMonthDay": "Kezdőnap",
+    "financialMonthShift": "Az előző banki munkanapra előrehozni, ha hétvégére vagy ünnepnapra esik",
+    "financialMonthPreview": "Aktuális és a következő két hónap",
     "members": "Tagok",
     "addMember": "Tag hozzáadása",
     "addMemberTitle": "Tag hozzáadása",
@@ -101,7 +109,11 @@
     "pendingInvitations": "Függő meghívók",
     "invitationExpires": "Lejár: {{date}}",
     "revokeInvitation": "Meghívó visszavonása",
-    "invitationRevoked": "Meghívó visszavonva"
+    "invitationRevoked": "Meghívó visszavonva",
+    "financialMonthHolidays": "Ünnepnapok",
+    "financialMonthHolidaysNone": "Csak hétvégék",
+    "financialMonthHolidayRegion": "Állam vagy régió",
+    "financialMonthHolidayNational": "Csak országos ünnepnapok"
   },
   "app": {
     "name": "Securo",
@@ -426,6 +438,7 @@
     "allYears": "Minden év",
     "emptyYear": "Nincs kiállított számla ebben az évben: {{year}}.",
     "showAllYears": "Minden év mutatása",
+    "openOtherYears": "Nyitott más évekből: {{count}}",
     "label": {
       "invoice": "Számla",
       "billTo": "Vevő",
@@ -904,11 +917,17 @@
     "budgetVsActual": "Költségkeret és tény",
     "balanceFlow": "Egyenleg alakulása",
     "balanceFlowVsMedian_above": "{{day}}. nap: az összesített változás {{delta}} értékkel a medián ({{median}}) felett van.",
+    "balanceFlowVsMedian_aboveDated": "{{day}}. nap ({{date}}): az összesített változás {{delta}} értékkel a medián ({{median}}) felett van.",
     "balanceFlowVsMedian_below": "{{day}}. nap: az összesített változás {{delta}} értékkel a medián ({{median}}) alatt van.",
+    "balanceFlowVsMedian_belowDated": "{{day}}. nap ({{date}}): az összesített változás {{delta}} értékkel a medián ({{median}}) alatt van.",
     "balanceFlowVsMedian_equal": "{{day}}. nap: az összesített változás megegyezik a mediánnal ({{median}}).",
+    "balanceFlowVsMedian_equalDated": "{{day}}. nap ({{date}}): az összesített változás megegyezik a mediánnal ({{median}}).",
     "balanceFlowVsMonth_above": "{{day}}. nap: az összesített változás {{delta}} értékkel magasabb, mint {{month}} ({{median}}).",
+    "balanceFlowVsMonth_aboveDated": "{{day}}. nap ({{date}}): az összesített változás {{delta}} értékkel magasabb, mint {{month}} ({{median}}).",
     "balanceFlowVsMonth_below": "{{day}}. nap: az összesített változás {{delta}} értékkel alacsonyabb, mint {{month}} ({{median}}).",
+    "balanceFlowVsMonth_belowDated": "{{day}}. nap ({{date}}): az összesített változás {{delta}} értékkel alacsonyabb, mint {{month}} ({{median}}).",
     "balanceFlowVsMonth_equal": "{{day}}. nap: az összesített változás megegyezik ezzel: {{month}} ({{median}}).",
+    "balanceFlowVsMonth_equalDated": "{{day}}. nap ({{date}}): az összesített változás megegyezik ezzel: {{month}} ({{median}}).",
     "balanceMedianLegend": "A kiválasztott hónapok mediánja",
     "compareMonths": "Hónapok összehasonlítása",
     "selectComparisonMonths": "Összehasonlítandó hónapok kiválasztása",
@@ -2625,6 +2644,7 @@
     "growthRule": "Növekedési szabály",
     "marketPrice": "Piaci ár",
     "ticker": "Ticker",
+    "tickerExchange": "Tőzsde",
     "tickerPlaceholder": "pl. AAPL, BTC-USD, OTP.BD",
     "quantity": "Mennyiség",
     "marketPriceSource": "Élő árfolyam",
@@ -2681,6 +2701,7 @@
     "sourceManual": "Kézi",
     "sourceRule": "Szabály",
     "sourceSync": "Szinkronizálás",
+    "sourceCost": "Bekerülési érték",
     "sourcePurchase": "Vásárlás",
     "valueHistoryBought": "{{amount}} vétel",
     "valueHistorySold": "{{amount}} eladás",
@@ -2905,7 +2926,26 @@
     "priceHistoryResultTradesDisagree": "{{date}} előttre semmi sem tölthető ki: a szimbólum addigi árfolyamai nem egyeznek a pozíció tranzakcióival. Ha a tranzakciók helyesek, a forrás valószínűleg kiigazította a régebbi árfolyamokat egy olyan eseményre, amelyet nem jelent részvényfelosztásként, például egy jegyzési jogos tőkeemelésre.",
     "performanceIncludesIncome": "A hozamok tartalmazzák a pozícióidnál rögzített osztalékokat, kamatokat és egyéb kifizetéseket, adózás előtt.",
     "performanceIncomeHint": "Amit egy pozíció kifizetett neked, az a hozamába számít. Osztalékfizetéskor az ár általában nagyjából ugyanennyivel csökken, így a kettő kiegyenlíti egymást, és nem tűnik veszteségnek. Az ex-dividend napon számít, vagy a kifizetés napján, ha azt nem adtad meg. Csak azt rögzítsd, amit ténylegesen kifizettek neked: ami a pozícióban maradt, azt az értéke már mutatja.",
-    "performanceBenchmarkIncomeHint": "Az összehasonlításhoz választott részvények és alapok is beleszámítják az osztalékaikat. Sok index kihagyja, ezért rosszabbnak tűnhet, mint amilyen valójában volt."
+    "performanceBenchmarkIncomeHint": "Az összehasonlításhoz választott részvények és alapok is beleszámítják az osztalékaikat. Sok index kihagyja, ezért rosszabbnak tűnhet, mint amilyen valójában volt.",
+    "sourceAccrual": "Kamata szerint",
+    "accrualGap": "Nincsenek értékek {{date}} előtt. A kamata szerint kitölthetők.",
+    "accrualFilled": "Néhány érték a kamata szerint lett kitöltve.",
+    "accrualFill": "Kitöltés a kamat szerint",
+    "accrualRemoveConfirm": "Ez törli a pozíció összes, kamat szerint kitöltött értékét. A grafikon ezekre a napokra visszaáll a tranzakciós árakra.",
+    "accrualDialogDescription": "A bank első egyenlege előtti minden napot abból számoljuk vissza, az alábbi kamattal. Ahol az eredmény nem egyezik a kifizetett árral, ott semmi sem lesz kitöltve.",
+    "fillDialogTitle": "A pozíciók hozzáadása előtti napok kitöltése",
+    "fillDialogDescription": "A piaci szimbólummal rendelkező pozíció a záróárait kapja, a fix hozamú befektetést a kamata szerint számoljuk. Ahol az eredmény nem egyezik a pozíció saját értékeivel és tranzakcióival, ott semmi sem lesz kitöltve.",
+    "accrualGrowsAt": "Kamatozás",
+    "accrualFixed": "Fix kamat",
+    "accrualPercent": "Az index %-a",
+    "accrualRate": "% évente",
+    "accrualPlus": "Plusz % évente",
+    "accrualFromConnection": "Ahogy a bank megadja. Javítsd, ha a szerződésed mást mond.",
+    "accrualResultNoRate": "Előbb add meg a fix kamatot vagy az index %-át.",
+    "accrualResultTradesDisagree": "{{date}} előttre semmi sem tölthető ki: ezzel a kamattal a korábbi tranzakciók nem egyeznek a bank egyenlegével. Ellenőrizd a kamatot. Ha helyes, a bank talán más napra vagy más áron jelentett egy korábbi vásárlást.",
+    "accrualResultNoData": "Nem sikerült betölteni az indexet ezekre a napokra. Próbáld újra később.",
+    "accrualIndexesOff": "Az indexek ki vannak kapcsolva ezen a szerveren, így csak fix kamat használható.",
+    "accrualResultError": "Nem sikerült kitölteni. Próbáld újra egy perc múlva."
   },
   "reports": {
     "cashScenario": {
@@ -4106,6 +4146,9 @@
         "assetPurchaseBackfill": "{{name}}: {{details}}",
         "assetBackfillPurchase": "vásárlás {{amount}} ekkor: {{date}}",
         "assetBackfillValues": "{{count}} értékrögzítés",
+        "assetBackfillSkipped": "az értékelés megmarad: {{dates}}",
+        "assetBackfillRemoved": "lecseréli a tárolt értékeket: {{dates}}",
+        "assetValuesDeleted": "törli a tárolt értékeket: {{dates}}",
         "regenerateGrowth": "növekedési előzmények újragenerálása"
       },
       "routineChange": {
@@ -4844,7 +4887,9 @@
     "planTitle": {
       "install": "Telepíted: {{name}}?",
       "update": "Frissíted: {{name}}?",
-      "remove": "Eltávolítod: {{name}}?"
+      "remove": "Eltávolítod: {{name}}?",
+      "use_local": "Használja a(z) {{name}} helyi példányát?",
+      "disable": "Kikapcsolja a(z) {{name}} helyi példányát?"
     },
     "planIntro": "Ez változik ebben a munkaterületben:",
     "planFailed": "Nem sikerült betölteni, mi változna.",
@@ -4855,12 +4900,16 @@
     "confirm": {
       "install": "Telepítés",
       "update": "Frissítés",
-      "remove": "Eltávolítás"
+      "remove": "Eltávolítás",
+      "use_local": "Helyi példány használata",
+      "disable": "Kikapcsolás"
     },
     "done": {
       "install": "{{name}} telepítve",
       "update": "{{name}} frissítve",
-      "remove": "{{name}} eltávolítva"
+      "remove": "{{name}} eltávolítva",
+      "use_local": "A(z) {{name}} mostantól a helyi példányt használja",
+      "disable": "A(z) {{name}} helyi példánya kikapcsolva"
     },
     "kind": {
       "category_groups_one": "{{count}} csoport",
@@ -4896,7 +4945,8 @@
       },
       "status": {
         "installed": "Telepítve",
-        "updates": "Frissíthető"
+        "updates": "Frissíthető",
+        "local": "Helyi"
       },
       "clear": "Szűrők törlése",
       "trendingHint": "A leggyorsabban növekvők a méretükhöz képest",
@@ -4993,6 +5043,7 @@
     },
     "code": {
       "runsCode": "Ez a bővítmény kódot futtat a szervereden, elkülönítve a Securótól és az adataidtól. A Securo nem ellenőrzi a bővítményeket: csak megbízható kódot telepíts.",
+      "runsInBrowser": "A böngésződben is futtat kódot, hogy megrajzolja a widgetjeit. Ez a kód nem éri el ezt az oldalt, a munkamenetedet vagy az internetet.",
       "network": "Elér",
       "noNetwork": "Semmit: semmilyen adat nem hagyja el a szervered.",
       "access": "Ebben a munkaterületben használja",
@@ -5105,6 +5156,9 @@
       "fileAccepts": "{{types}}, legfeljebb {{size}} KB",
       "fileAny": "Bármilyen fájl, legfeljebb {{size}} KB",
       "currentFile": "jelenlegi: {{name}}",
+      "choicePlaceholder": "Válassz egy lehetőséget",
+      "choiceNone": "Nincs",
+      "choiceGone": "A(z) „{{field}}” mezőhöz választott lehetőség már nem érhető el. Válassz újra.",
       "fileSaved": "egy fájl el van mentve",
       "fileWrongType": "{{name}} nem {{types}} fájl.",
       "fileTooBig": "{{name}} nagyobb, mint {{size}} KB.",
@@ -5119,7 +5173,35 @@
       "serviceError": "A szolgáltatás hibát jelzett: {{message}}"
     },
     "onlyForBusiness": "Csak üzleti munkaterületek",
-    "onlyForPersonal": "Csak személyes munkaterületek"
+    "onlyForPersonal": "Csak személyes munkaterületek",
+    "local": {
+      "mark": "Helyi",
+      "markHint": "A kiszolgáló egyik mappájából, nem a katalógusból",
+      "available": "Helyi példány elérhető",
+      "off": "Kikapcsolva",
+      "use": "Helyi példány használata",
+      "disable": "Helyi példány kikapcsolása",
+      "installPublic": "Nyilvános verzió telepítése",
+      "inUse": "Ez a munkaterület a helyi példányt használja. Kikapcsoláskor visszatér a(z) {{version}} verzióhoz.",
+      "inUseAlone": "Ez a munkaterület a helyi példányt használja. Kikapcsoláskor a bővítmény leáll, a kapcsolatai megmaradnak.",
+      "newerPublic": "A katalógusban a(z) {{version}} verzió érhető el.",
+      "isOff": "Ez a bővítmény ki van kapcsolva. A kapcsolatai és beállításai megmaradnak.",
+      "folderGone": "A mappája ezen a kiszolgálón nem olvasható. A telepített példány változatlan marad.",
+      "problems": "Bővítményként nem használható mappák",
+      "directory": "Helyi bővítmények mappája",
+      "localOff": "Helyi, kikapcsolva",
+      "paused": "Szünetel",
+      "pausedOff": "A bővítménye ki van kapcsolva.",
+      "pausedWaiting": "A használt verzió nem támogatja. Azzal a verzióval folytatódik, amelyik igen.",
+      "plan": {
+        "use": "Ez a munkaterület a kiszolgáló mappájában lévő példányt fogja használni, {{version}} verzió.",
+        "off": "A bővítmény leáll ezen a munkaterületen. A kapcsolatok, beállítások, kategóriák és szabályok megmaradnak, a szabályok tovább működnek.",
+        "back": "Ez a munkaterület visszatér a(z) {{version}} verzióhoz. A helyi példány által mentett adatok változatlanok maradnak.",
+        "waiting": "Szünetelő, megőrzött kapcsolatok: {{count}}",
+        "lost": "A(z) {{version}} verzió nem állítható vissza: már nincs meg ezen a kiszolgálón, sem a katalógusban."
+      },
+      "failed": "Nem sikerült betölteni a kiszolgáló mappájában lévő bővítményeket."
+    }
   },
   "library": {
     "title": "Könyvtár",
@@ -5927,6 +6009,16 @@
     "taxPlaceholder": "0 vagy 15%",
     "rateNeedsAmount": "Előbb adja meg az összeget az adó kiszámításához.",
     "rateWorksOut": "{{rate}} → {{tax}}"
+  },
+  "customWidget": {
+    "broken": "Ez a widget hibába ütközött, ezért itt helyette az adatait látod.",
+    "hung": "Ez a widget nem válaszol, ezért itt helyette az adatait látod.",
+    "private": "Az értékek el vannak rejtve, és egy bővítmény widgetje nem tudja elrejteni a sajátjait. Itt helyette az adatait látod.",
+    "showAnyway": "Megjelenítés mégis",
+    "asData": "Megtekintés adatként",
+    "asWidget": "Megtekintés widgetként",
+    "updated": "Ez a bővítmény frissült. Az újratöltésig a régi verziót látod a régi számaival. Az újratöltés törli, amit beírtál.",
+    "reload": "Widget újratöltése"
   },
   "fiscalDocuments": {
     "title": "Adóügyi bizonylatok",

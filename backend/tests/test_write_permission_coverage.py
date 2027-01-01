@@ -64,7 +64,7 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/auth/oidc/app-token"): "unauthenticated step of login: an app redeems its one-time code",
     ("POST", "/login"): "unauthenticated by definition",
     ("POST", "/logout"): "unauthenticated by definition",
-    ("POST", "/renew"): "the requester's own session, extended; sessions only (ADR 0113)",
+    ("POST", "/renew"): "the requester's own session, extended; sessions only (ADR 0117)",
     ("POST", "/register"): "unauthenticated by definition",
     ("POST", "/forgot-password"): "unauthenticated by definition",
     ("POST", "/reset-password"): "unauthenticated by definition",
@@ -133,8 +133,8 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/notifications/{notification_id}/read"): "per-user read state, any member",
     ("PUT", "/api/notifications/preferences/{kind:path}/{channel}"): "the requester's own preference, any member",
     ("POST", "/api/notifications/read-all"): "per-user read state, any member",
-    ("PUT", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0112)",
-    ("DELETE", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0112)",
+    ("PUT", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0116)",
+    ("DELETE", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0116)",
     # How a member arranged their own view of the workspace (dashboard
     # widgets, listed reports), keyed by their user id. Workspace data is
     # untouched, so a viewer may arrange their view too.
