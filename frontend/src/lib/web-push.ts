@@ -1,7 +1,7 @@
 import { notifications as notificationsApi } from '@/lib/api'
 
 /**
- * Push notifications on this device (ADR 0051). The browser keeps the
+ * Push notifications on this device (ADR 0112). The browser keeps the
  * subscription, the server keeps where to send; this keeps them in step.
  *
  * iOS drops subscriptions without telling the page, so a device that turned

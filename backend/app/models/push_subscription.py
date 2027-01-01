@@ -9,7 +9,7 @@ from app.core.database import Base
 
 
 class PushSubscription(Base):
-    """A browser or installed app that receives a person's push notifications (ADR 0051).
+    """A browser or installed app that receives a person's push notifications (ADR 0112).
 
     One per device, owned by the person across workspaces: which workspace a
     notification comes from is in the notification. The endpoint is unique, so

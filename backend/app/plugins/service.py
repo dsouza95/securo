@@ -11,10 +11,11 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from collections.abc import Sequence
 from typing import Any, Literal
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +26,7 @@ from app.models.workspace import Workspace
 from app.models.plugin_connection import PluginConnection
 from app.models.workspace_plugin import WorkspacePlugin
 from app.plugins import connections, index, logos, runner, sync
-from app.plugins.manifest import Manifest, parse_manifest
+from app.plugins.manifest import Manifest, parse_manifest, version_tuple
 from app.services.category_defaults import DEFAULT_CATEGORIES, DEFAULT_GROUPS
 from app.services.rule_packs import built_in_packs
 
@@ -42,6 +43,10 @@ class PluginUnavailable(Exception):
     """The plugin can't be installed or updated here; the message says why."""
 
 
+class PluginRunnerUnavailable(PluginUnavailable):
+    """The plugin needs the plugin runner, which is configured but can't be reached."""
+
+
 class PluginForbidden(Exception):
     """Plugins with code run on the server: only the workspace's owner adds, updates or removes them."""
 
@@ -55,6 +60,11 @@ class CatalogItem:
     entry: index.IndexEntry
     installed: WorkspacePlugin | None
     workspace_kind: str | None = None
+    runner_ready: bool | None = None
+
+    @property
+    def supported(self) -> bool:
+        return self.entry.is_supported(runner_ready=self.runner_ready)
 
     @property
     def fits_workspace(self) -> bool:
@@ -62,7 +72,7 @@ class CatalogItem:
 
     @property
     def update_available(self) -> bool:
-        return self.installed is not None and self.installed.commit != self.entry.commit
+        return self.installed is not None and _moves_forward(self.installed, self.entry)
 
 
 @dataclass(frozen=True)
@@ -71,6 +81,10 @@ class PluginDetails:
     readme: str | None
     contents: dict[str, list[dict[str, Any]]] | None
     """What the plugin brings, references resolved; None when it can't be read here."""
+    releases: list[index.ReleaseNotes]
+    """Every release the catalog has notes of, newest first."""
+    whats_new: list[index.ReleaseNotes]
+    """Those an update would bring; empty when there's no update or they say nothing."""
 
 
 @dataclass(frozen=True)
@@ -89,6 +103,12 @@ class CodeConsent:
     """An update to a version without code: its connections go, as on removal."""
     unlinks: int = 0
     """Bank connections this change ends: their accounts stay, as manual ones."""
+    mcp_servers: list[dict[str, Any]] | None = None
+    """MCP servers the agents would call, and on which host (ADR 0069)."""
+    runs_code: bool = True
+    """False for a plugin that only describes MCP servers: nothing of it runs."""
+    removed_mcp_servers: list[dict[str, Any]] | None = None
+    """On an update: MCP servers the new version no longer brings."""
 
 
 @dataclass(frozen=True)
@@ -101,6 +121,10 @@ class PluginPlan:
     code: CodeConsent | None = None
     themes: dict[str, list[dict[str, Any]]] | None = None
     """Themes the action adds to the library (`added`) and takes out of it (`removed`)."""
+    whats_new: list[index.ReleaseNotes] = field(default_factory=list)
+    """The releases the action brings, newest first: on an install, only the one installed."""
+    repository: str | None = None
+    """Where the plugin's code lives, for the links in those releases; set in the preview of an install or update."""
 
 
 async def installed_plugins(session: AsyncSession, workspace_id: uuid.UUID) -> dict[str, WorkspacePlugin]:
@@ -114,7 +138,10 @@ async def catalog(session: AsyncSession, workspace_id: uuid.UUID) -> list[Catalo
     async with index.http_client() as client:
         entries = await index.fetch_index(client)
     kind = await _workspace_kind(session, workspace_id)
-    return [CatalogItem(entry, installed.get(entry.id), kind) for entry in entries]
+    runner_ready: bool | None = None
+    if any(entry.requires_runner for entry in entries):
+        runner_ready = await runner.reachable() if runner.configured() else False
+    return [CatalogItem(entry, installed.get(entry.id), kind, runner_ready) for entry in entries]
 
 
 async def icon(name: str) -> index.Icon | None:
@@ -128,21 +155,49 @@ async def icon(name: str) -> index.Icon | None:
 
 
 async def details(session: AsyncSession, workspace_id: uuid.UUID, plugin_id: str) -> PluginDetails:
-    """One plugin, opened from the catalog: its README and everything it contains.
+    """One plugin, opened from the catalog: its README, its releases and everything it contains.
 
-    Both are optional here. A README or manifest that can't be fetched or
+    All are optional here. A README, release notes or manifest that can't be fetched or
     doesn't match its checksum leaves its part out (installing still refuses
     such a manifest) rather than hiding what the catalog does know.
     """
     installed = (await installed_plugins(session, workspace_id)).get(plugin_id)
+    kind = await _workspace_kind(session, workspace_id)
     async with index.http_client() as client:
         entry = next((e for e in await index.fetch_index(client) if e.id == plugin_id), None)
         if entry is None:
             raise PluginNotFound
+        runner_ready: bool | None = None
+        if entry.requires_runner:
+            runner_ready = await runner.reachable() if runner.configured() else False
+        item = CatalogItem(entry, installed, kind, runner_ready)
         readme = await _optional(index.fetch_readme(client, entry))
-        manifest = await _optional(index.fetch_manifest(client, entry)) if entry.supported else None
-    item = CatalogItem(entry, installed, await _workspace_kind(session, workspace_id))
-    return PluginDetails(item, readme, contents(manifest) if manifest else None)
+        manifest = await _optional(index.fetch_manifest(client, entry)) if item.supported else None
+        releases = await _releases(client, entry)
+    new = _whats_new(releases, installed, entry) if item.update_available else []
+    return PluginDetails(item, readme, contents(manifest) if manifest else None, releases, new)
+
+
+async def _releases(client: httpx.AsyncClient, entry: index.IndexEntry) -> list[index.ReleaseNotes]:
+    """What each release of the plugin changed, newest first; empty when the catalog can't say."""
+    notes = await _optional(index.fetch_release_notes(client, entry)) or []
+    return sorted(notes, key=lambda release: version_tuple(release.version), reverse=True)
+
+
+def _whats_new(
+    releases: list[index.ReleaseNotes], installed: WorkspacePlugin | None, entry: index.IndexEntry
+) -> list[index.ReleaseNotes]:
+    """The releases after the installed one, up to the one offered; that one alone when none is installed.
+
+    Empty when none of them says anything."""
+    if installed is None:
+        new = [release for release in releases if release.version == entry.version]
+    elif installed.version:
+        since, until = version_tuple(installed.version), version_tuple(entry.version)
+        new = [release for release in releases if since < version_tuple(release.version) <= until]
+    else:
+        new = []
+    return new if any(release.notes.strip() for release in new) else []
 
 
 async def _optional(call):
@@ -184,6 +239,10 @@ def contents(manifest: Manifest) -> dict[str, list[dict[str, Any]]]:
             for rule in manifest.contributes.rules
         ],
         "integrations": [i.model_dump() for i in manifest.contributes.integrations],
+        "mcp_servers": [
+            {"key": m.key, "name": m.name, "description": m.description, "host": m.host}
+            for m in manifest.contributes.mcp_servers
+        ],
         "themes": [t.model_dump() for t in manifest.contributes.themes],
         "reports": [
             r.model_dump(include={"key", "name", "description", "code", "inputs", "measure", "group_by", "chart"})
@@ -193,6 +252,7 @@ def contents(manifest: Manifest) -> dict[str, list[dict[str, Any]]]:
             r.model_dump(include={"key", "name", "description", "code", "inputs", "measure", "group_by", "chart", "width", "period"})
             for r in manifest.contributes.widgets
         ],
+        "notifications": [n.model_dump() for n in manifest.contributes.notifications],
         "network": [h.model_dump() for h in manifest.network],
         "api_scopes": [a.model_dump() for a in manifest.api_scopes],
     }
@@ -201,7 +261,12 @@ def contents(manifest: Manifest) -> dict[str, list[dict[str, Any]]]:
 async def plan(
     session: AsyncSession, workspace_id: uuid.UUID, plugin_id: str, action: Action, *, lang: str
 ) -> PluginPlan:
-    commit, manifest, checksum, _ = await _target(session, workspace_id, plugin_id, action)
+    commit, manifest, checksum, entry = await _target(session, workspace_id, plugin_id, action)
+    installed = (await installed_plugins(session, workspace_id)).get(plugin_id)
+    whats_new: list[index.ReleaseNotes] = []
+    if entry is not None:
+        async with index.http_client() as client:
+            whats_new = _whats_new(await _releases(client, entry), installed, entry)
     fingerprint = await _fingerprint(session, workspace_id, plugin_id, checksum)
     plan = await sync.plan_sync(
         session, workspace_id, plugin_id, manifest, lang=lang, create_default_categories=True, fingerprint=fingerprint
@@ -210,6 +275,8 @@ async def plan(
         action, plugin_id, commit, plan,
         await _consent(session, workspace_id, plugin_id, manifest),
         await _themes(session, workspace_id, plugin_id, manifest),
+        whats_new=whats_new,
+        repository=entry.repository if entry else None,
     )
 
 
@@ -297,10 +364,27 @@ async def _consent(
     record = (await installed_plugins(session, workspace_id)).get(plugin_id)
     current = _installed_manifest(record)
     drops_code = bool(current and current.has_code and manifest is not None and not manifest.has_code)
-    # Removing, or updating to a version without code, shows what is taken away.
-    shown = current if drops_code else (manifest or current)
-    if shown is None or not shown.has_code:
-        return None
+    # Removing, or updating to a version without code, shows what is taken
+    # away; unless the new version still reaches out (MCP servers), which
+    # is then what the owner agrees to.
+    still_reaches = bool(manifest is not None and manifest.reaches_out)
+    shown = current if drops_code and not still_reaches else (manifest or current)
+    # An update that drops MCP servers: named, as their filled-in values go with them.
+    kept_keys = {m.key for m in manifest.contributes.mcp_servers} if manifest is not None else set()
+    # Removing (no incoming manifest) takes every installed server away.
+    removed_servers = [
+        {"key": m.key, "name": m.name, "host": m.host}
+        for m in (current.contributes.mcp_servers if current is not None else [])
+        if m.key not in kept_keys
+    ]
+    if shown is None or not shown.reaches_out:
+        if not removed_servers:
+            return None
+        # The new version reaches out no more, but takes servers away: say so.
+        return CodeConsent(
+            network=[], api_scopes=[], integrations=[], new_hosts=[], new_scopes=[], connections=0,
+            mcp_servers=[], runs_code=False, removed_mcp_servers=removed_servers,
+        )
     count = await session.scalar(
         select(func.count()).select_from(PluginConnection).where(
             PluginConnection.workspace_id == workspace_id,
@@ -327,6 +411,15 @@ async def _consent(
             {"key": i.key, "name": i.name, "auth": i.auth, "provides": i.provides}
             for i in shown.contributes.integrations
         ],
+        # What the plugin will bring: the incoming version's servers on an
+        # install or update, the installed ones on a removal.
+        mcp_servers=[
+            {"key": m.key, "name": m.name, "host": m.host}
+            for m in (manifest or shown).contributes.mcp_servers
+        ],
+        # Whether what comes next runs code: the incoming version on an update.
+        runs_code=manifest.has_code if manifest is not None else shown.has_code,
+        removed_mcp_servers=removed_servers,
         new_hosts=sorted({h.host for h in shown.network} - old_hosts) if current and manifest else [],
         new_scopes=sorted({a.scope for a in shown.api_scopes} - old_scopes) if current and manifest else [],
         connections=int(count or 0),
@@ -354,8 +447,10 @@ async def apply(
     previous = (await installed_plugins(session, workspace_id)).get(plugin_id)
     previous_commit = previous.commit if previous is not None else None
     current = _installed_manifest(previous)
-    has_code = bool((manifest and manifest.has_code) or (current and current.has_code))
-    if has_code and not is_owner:
+    # Code runs on the server, and an MCP server gets what the agents send it:
+    # only the owner lets either in (or out).
+    reaches_out = bool((manifest and manifest.reaches_out) or (current and current.reaches_out))
+    if reaches_out and not is_owner:
         raise PluginForbidden
     # The code goes on the runner before anything changes here, so check the
     # confirmation first: a stale preview mustn't install anything.
@@ -410,6 +505,12 @@ async def apply(
             record.manifest = manifest.model_dump(mode="json")
             if action == "update" and manifest.has_code:
                 await connections.follow_manifest(session, workspace_id, manifest, lang=lang)
+        # The MCP servers it brings follow it in, along and out (ADR 0069).
+        from app.agents.services import mcp_server_service
+
+        await mcp_server_service.follow_plugin(
+            session, workspace_id, plugin_id, manifest, user_id=user_id, lang=lang
+        )
         await session.commit()
     except BaseException:
         if installed_now and target_commit is not None:
@@ -440,7 +541,13 @@ async def _install_code(entry: index.IndexEntry, manifest: Manifest) -> bool:
         raise PluginUnavailable("plugins with code need the plugin runner (the `plugins` profile)")
     try:
         return await install_on_runner(entry, manifest)
-    except (runner.RunnerUnavailable, runner.RunnerRefused) as exc:
+    except runner.RunnerUnavailable as exc:
+        runner.reset_reachability_cache()
+        raise PluginRunnerUnavailable(str(exc)) from exc
+    except runner.RunnerRefused as exc:
+        if exc.status >= 500:
+            runner.reset_reachability_cache()
+            raise PluginRunnerUnavailable(str(exc)) from exc
         raise PluginUnavailable(str(exc)) from exc
 
 
@@ -504,7 +611,14 @@ async def _target(
             raise PluginUnavailable(f"revoked: {entry.revoked_reason or 'no reason given'}")
         if not entry.compatible:
             raise PluginUnavailable(f"needs Securo {entry.min_securo_version} or newer")
-        if not entry.supported:
+        if entry.requires_runner:
+            if not runner.configured():
+                raise PluginUnavailable("plugins with code need the plugin runner (the `plugins` profile)")
+            if not entry.is_supported(runner_ready=True):
+                raise PluginUnavailable("contributes something this Securo version can't apply")
+            if not await runner.reachable():
+                raise PluginRunnerUnavailable("the plugin runner can't be reached")
+        elif not entry.supported:
             raise PluginUnavailable("contributes something this Securo version can't apply")
         kind = await _workspace_kind(session, workspace_id)
         if not entry.fits(kind):
@@ -515,9 +629,20 @@ async def _target(
         raise PluginUnavailable(f"needs Securo {manifest.min_securo_version} or newer")
     if kind not in manifest.workspaces:
         raise PluginUnavailable(_not_for(manifest.workspaces))
-    if action == "update" and installed is not None and installed.commit == entry.commit:
+    if action == "update" and installed is not None and not _moves_forward(installed, entry):
         raise PluginUnavailable("already up to date")
     return entry.commit, manifest, entry.manifest_sha256, entry
+
+
+def _moves_forward(installed: WorkspacePlugin, entry: index.IndexEntry) -> bool:
+    """The catalog's release is another commit, and not an older version than the one installed.
+
+    The catalog offers the newest release this Securo runs: after a downgrade
+    that can be older than what a workspace has, which is no update.
+    """
+    if installed.commit == entry.commit:
+        return False
+    return not installed.version or version_tuple(entry.version) >= version_tuple(installed.version)
 
 
 async def _workspace_kind(session: AsyncSession, workspace_id: uuid.UUID) -> str:

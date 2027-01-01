@@ -657,6 +657,28 @@ def test_a_code_report_reads_only_what_its_scopes_grant():
     ]
     parse_manifest(manifest)  # write includes read
 
+    goals_manifest = _code_manifest(inputs=["goals"])
+    with pytest.raises(ValidationError, match="input goals needs goals:read"):
+        parse_manifest(goals_manifest)
+    goals_manifest["api_scopes"] = [{"scope": "goals:read", "purpose": "Reads your goals"}]
+    parse_manifest(goals_manifest)
+    goals_manifest["api_scopes"] = [{"scope": "goals:write", "purpose": "Manages your goals"}]
+    parse_manifest(goals_manifest)  # write includes read
+
+    assets_manifest = _code_manifest(inputs=["assets"])
+    with pytest.raises(ValidationError, match="input assets needs assets:read"):
+        parse_manifest(assets_manifest)
+    assets_manifest["api_scopes"] = [{"scope": "assets:read", "purpose": "Reads your holdings"}]
+    parse_manifest(assets_manifest)
+    assets_manifest["api_scopes"] = [{"scope": "assets:write", "purpose": "Manages your holdings"}]
+    parse_manifest(assets_manifest)  # write includes read
+
+    trades_manifest = _code_manifest(inputs=["asset_transactions"])
+    with pytest.raises(ValidationError, match="input asset_transactions needs assets:read"):
+        parse_manifest(trades_manifest)
+    trades_manifest["api_scopes"] = [{"scope": "assets:read", "purpose": "Reads your trades"}]
+    parse_manifest(trades_manifest)
+
 
 @pytest.mark.parametrize(
     ("change", "message"),
@@ -726,6 +748,18 @@ def test_a_view_is_data_only():
             parse_view(bad)
 
 
+
+@pytest.mark.parametrize("chart", ["pie", "donut"])
+def test_a_pie_or_donut_view_still_parses(chart: str):
+    # Securo draws both as ranked bars now (ADR 0087), but a plugin that asks
+    # for one keeps working: the contract still takes them.
+    view = parse_view({"blocks": [{"type": "chart", "chart": chart, "x": ["Food", "Rent"],
+                                   "series": [{"name": "Spent", "values": [1, 3]}],
+                                   "colors": ["#111111", None]}]})
+    block = view.blocks[0]
+    assert isinstance(block, ChartBlock)
+    assert block.chart == chart
+
 async def _install_code_report(client, headers, fake) -> None:
     fake.manifests[code_plugins.V1] = _code_manifest()
     fake.archives[code_plugins.V1] = code_plugins._tarball(REPORT_SOURCE)
@@ -774,6 +808,172 @@ async def test_a_code_report_reads_only_the_accounts_picked(
                               account_ids=[str(ledger["card"].id)])
     kpi, _, text = resp.json()["view"]["blocks"]
     assert kpi["value"] == 60.0 and json.loads(text["text"])["accounts"] == 1
+
+
+GOALS_REPORT_SOURCE = '''
+import json
+from decimal import Decimal
+
+
+class Plugin:
+    def report(self, params, context):
+        goals = params["data"].get("goals", [])
+        items = [
+            {
+                "label": g["name"],
+                "value": float(Decimal(g["current_amount_primary"])),
+                "target": float(Decimal(g["target_amount_primary"])),
+            }
+            for g in goals
+        ]
+        return {
+            "blocks": [
+                {"type": "progress", "items": items, "over_is": "good"},
+                {"type": "text", "text": json.dumps({
+                    "keys": sorted(params["data"].keys()),
+                    "goals": [(g["name"], g["current_amount"], g["target_amount"], g["percentage"]) for g in goals],
+                })},
+            ]
+        }
+
+plugin = Plugin()
+'''
+
+
+@pytest.mark.asyncio
+async def test_a_code_report_reads_workspace_goals(
+    client: AsyncClient, auth_headers: dict, code_catalog, plugin_runner, session, test_user, test_workspace
+):
+    from app.models.goal import Goal
+    from app.models.workspace import Workspace
+
+    manifest = _code_manifest(key="goal-progress", name={"en": "Goal progress"}, inputs=["goals"])
+    manifest["api_scopes"] = [{"scope": "goals:read", "purpose": "Reads your goals for its charts"}]
+    code_catalog.manifests[code_plugins.V1] = manifest
+    code_catalog.archives[code_plugins.V1] = code_plugins._tarball(GOALS_REPORT_SOURCE)
+    plan = (
+        await client.get(f"/api/plugins/{CODE_PLUGIN}/plan", params={"action": "install"}, headers=auth_headers)
+    ).json()
+    apply_resp = await client.post(
+        f"/api/plugins/{CODE_PLUGIN}/apply",
+        json={"action": "install", "commit": plan["commit"], "token": plan["token"]},
+        headers=auth_headers,
+    )
+    assert apply_resp.status_code == 200, apply_resp.text
+
+    other_ws = Workspace(
+        id=uuid.uuid4(), name="Other", kind="personal", created_by_user_id=test_user.id,
+        default_currency="BRL", locale="pt-BR",
+    )
+    session.add(other_ws)
+    await session.flush()
+    session.add_all([
+        Goal(
+            id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+            name="Emergency Fund", target_amount=Decimal("10000.00"), current_amount=Decimal("2500.00"),
+            currency="BRL", tracking_type="manual",
+        ),
+        Goal(
+            id=uuid.uuid4(), user_id=test_user.id, workspace_id=other_ws.id,
+            name="Other Workspace Goal", target_amount=Decimal("5000.00"), current_amount=Decimal("1000.00"),
+            currency="BRL", tracking_type="manual",
+        ),
+    ])
+    await session.commit()
+
+    today = app_today()
+    resp = await _code_report(client, auth_headers, "goal-progress", today, today)
+    assert resp.status_code == 200, resp.text
+    progress, text = resp.json()["view"]["blocks"]
+    assert progress["type"] == "progress" and progress["over_is"] == "good"
+    assert progress["items"] == [{"label": "Emergency Fund", "value": 2500.0, "target": 10000.0}]
+    facts = json.loads(text["text"])
+    assert facts == {
+        "keys": ["goals"],
+        "goals": [["Emergency Fund", "2500.00", "10000.00", 25.0]],
+    }
+
+
+ASSETS_REPORT_SOURCE = '''
+import json
+
+
+class Plugin:
+    def report(self, params, context):
+        assets = params["data"]["assets"]
+        tickers = {a["id"]: a["ticker"] for a in assets}
+        return {
+            "blocks": [
+                {"type": "text", "text": json.dumps({
+                    "keys": sorted(params["data"].keys()),
+                    "assets": [(a["ticker"], a["units"], a["average_price"]) for a in assets],
+                    "trades": [
+                        (tickers.get(t["asset_id"]), t["kind"], t["date"])
+                        for t in params["data"]["asset_transactions"]
+                    ],
+                })},
+            ]
+        }
+
+plugin = Plugin()
+'''
+
+
+@pytest.mark.asyncio
+async def test_a_code_report_reads_holdings_and_trades_older_than_its_period(
+    client: AsyncClient, auth_headers: dict, code_catalog, plugin_runner, session, test_user, test_workspace,
+    monkeypatch,
+):
+    from app.models.asset import Asset
+    from app.models.asset_transaction import AssetTransaction
+    from app.services import plugin_report_service
+    from app.services.module_service import resolve_modules
+
+    manifest = _code_manifest(key="tax", name={"en": "Tax"}, inputs=["assets", "asset_transactions"])
+    manifest["api_scopes"] = [{"scope": "assets:read", "purpose": "Reads your holdings for the tax return"}]
+    code_catalog.manifests[code_plugins.V1] = manifest
+    code_catalog.archives[code_plugins.V1] = code_plugins._tarball(ASSETS_REPORT_SOURCE)
+    plan = (
+        await client.get(f"/api/plugins/{CODE_PLUGIN}/plan", params={"action": "install"}, headers=auth_headers)
+    ).json()
+    apply_resp = await client.post(
+        f"/api/plugins/{CODE_PLUGIN}/apply",
+        json={"action": "install", "commit": plan["commit"], "token": plan["token"]},
+        headers=auth_headers,
+    )
+    assert apply_resp.status_code == 200, apply_resp.text
+
+    stock = Asset(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="Itau",
+        type="investment", currency="BRL", valuation_method="market_price", ticker="ITUB4",
+        units=Decimal("100"), average_price=Decimal("30"), purchase_price=Decimal("3000"),
+        source="manual", position=0,
+    )
+    session.add(stock)
+    await session.flush()
+    session.add(AssetTransaction(
+        id=uuid.uuid4(), asset_id=stock.id, workspace_id=test_workspace.id, kind="buy",
+        date=date(2015, 4, 1), quantity=Decimal("100"), price=Decimal("30"), fee=Decimal("0"), source="manual",
+    ))
+    await session.commit()
+
+    today = app_today()
+    resp = await _code_report(client, auth_headers, "tax", today, today)
+    assert resp.status_code == 200, resp.text
+    [text] = resp.json()["view"]["blocks"]
+    assert json.loads(text["text"]) == {
+        "keys": ["asset_transactions", "assets"],
+        "assets": [["ITUB4", "100", "30"]],
+        "trades": [["ITUB4", "buy", "2015-04-01"]],
+    }
+
+    # Without the assets module the API refuses holdings (ADR 0054), and so do both inputs.
+    without_assets = lambda workspace: [m for m in resolve_modules(workspace) if m != "assets"]  # noqa: E731
+    monkeypatch.setattr(plugin_report_service, "resolve_modules", without_assets)
+    resp = await _code_report(client, auth_headers, "tax", today, today)
+    assert resp.status_code == 200, resp.text
+    [text] = resp.json()["view"]["blocks"]
+    assert json.loads(text["text"]) == {"keys": ["asset_transactions", "assets"], "assets": [], "trades": []}
 
 
 @pytest.mark.asyncio

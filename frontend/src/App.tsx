@@ -16,13 +16,20 @@ import { AgentsRoute } from '@/components/agents-route'
 import { PluginsRoute } from '@/components/plugins-route'
 import { ModuleRoute } from '@/components/module-route'
 import { AppLayout } from '@/components/app-layout'
+import { lazyWithPreload } from '@/lib/lazy-with-preload'
 
 const SetupPage = lazy(() => import('@/pages/setup'))
 const LoginPage = lazy(() => import('@/pages/login'))
 const RegisterPage = lazy(() => import('@/pages/register'))
 const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password'))
 const ResetPasswordPage = lazy(() => import('@/pages/reset-password'))
-const DashboardPage = lazy(() => import('@/pages/dashboard'))
+const DashboardPage = lazyWithPreload(() => import('@/pages/dashboard'))
+// A signed-in reload of the home page fetches its code alongside the session
+// check, instead of a round trip after the shell renders, and renders it
+// without suspending once the session is back.
+if (typeof window !== 'undefined' && window.location.pathname === '/' && localStorage.getItem('token')) {
+  DashboardPage.preload().catch(() => undefined)
+}
 const TransactionsPage = lazy(() => import('@/pages/transactions'))
 const AccountsPage = lazy(() => import('@/pages/accounts'))
 const AccountDetailPage = lazy(() => import('@/pages/account-detail'))
@@ -50,8 +57,11 @@ const InvoicesPage = lazy(() => import('@/pages/invoices'))
 const InvoiceSchedulesPage = lazy(() => import('@/pages/invoice-schedules'))
 const InvoiceScheduleDetailPage = lazy(() => import('@/pages/invoice-schedule-detail'))
 const ProductsPage = lazy(() => import('@/pages/products'))
+const FiscalDocumentsPage = lazy(() => import('@/pages/fiscal-documents'))
+const FiscalSetupPage = lazy(() => import('@/pages/fiscal-setup'))
 const InvoiceDetailPage = lazy(() => import('@/pages/invoice-detail'))
 const SharedInvoicePage = lazy(() => import('@/pages/shared-invoice'))
+const InvitationPage = lazy(() => import('@/pages/invitation'))
 const WorkspaceSettingsPage = lazy(() => import('@/pages/workspace-settings'))
 const OAuthCallbackPage = lazy(() => import('@/pages/oauth-callback'))
 const PluginOAuthCallbackPage = lazy(() => import('@/pages/plugin-oauth-callback'))
@@ -109,6 +119,10 @@ function App() {
                     recipient has no account, and the token is the whole
                     credential. */}
                 <Route path="/i/:token" element={<SharedInvoicePage />} />
+                {/* A workspace invitation link (ADR 0062): the invitee may
+                    have no account yet, so it sits outside ProtectedRoute
+                    and accepts once they sign in or create one. */}
+                <Route path="/invitation" element={<InvitationPage />} />
                 <Route
                   element={
                     <ProtectedRoute>
@@ -148,6 +162,8 @@ function App() {
                   <Route path="/invoices/schedules" element={<ModuleRoute module="invoices"><InvoiceSchedulesPage /></ModuleRoute>} />
                   <Route path="/invoices/schedules/:id" element={<ModuleRoute module="invoices"><InvoiceScheduleDetailPage /></ModuleRoute>} />
                   <Route path="/invoices/products" element={<ModuleRoute module="invoices"><ProductsPage /></ModuleRoute>} />
+                  <Route path="/invoices/fiscal-documents" element={<ModuleRoute module="invoices"><FiscalDocumentsPage /></ModuleRoute>} />
+                  <Route path="/invoices/fiscal-setup" element={<ModuleRoute module="invoices"><FiscalSetupPage /></ModuleRoute>} />
                   <Route path="/invoices/:id" element={<ModuleRoute module="invoices"><InvoiceDetailPage /></ModuleRoute>} />
                   <Route path="/workspace/settings" element={<WorkspaceSettingsPage />} />
                   <Route path="/plugins" element={<PluginsRoute><PluginsPage /></PluginsRoute>} />

@@ -1,5 +1,5 @@
 /**
- * The dashboard's installments filter (ADR 0054): every row, the rows that are
+ * The dashboard's installments filter (ADR 0115): every row, the rows that are
  * not an installment of a purchase, or only those that are. It narrows what
  * adds up spending and income; balances always count every row.
  */

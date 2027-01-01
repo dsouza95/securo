@@ -21,7 +21,7 @@ export interface BudgetPaceFigures {
 }
 
 /**
- * Where a budget stands for the month (ADR 0055): on track, ahead of a steady
+ * Where a budget stands for the month (ADR 0116): on track, ahead of a steady
  * pace, going over with what is known to come, or over already. With its
  * figures, they show in the app's tooltip on hover, focus and tap.
  */

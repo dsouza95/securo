@@ -1,4 +1,4 @@
-"""Push notifications to browsers and the installed app (ADR 0051).
+"""Push notifications to browsers and the installed app (ADR 0112).
 
 A channel of `notification_channels`, registered only with WEB_PUSH_ENABLED:
 this module, and the push library it imports, are never loaded otherwise.
@@ -19,7 +19,7 @@ import math
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 from pywebpush import WebPushException, webpush_async
@@ -125,6 +125,13 @@ _TEXTS: dict[str, dict[str, str]] = {
         "group_settlement.title": "{actor} recorded a payment",
         "group_settlement.body": "{group}",
         "backup_failed.title": "The scheduled backup failed",
+        "category_suggestions.title": "Categories to review: {count}",
+        "quota_excess.title": "Your account is above its limits",
+        "account_closing.title": "Your account closes on {date}",
+        "account_closing.body": "Open Securo to download a backup.",
+        "agent_routine.title": "{routine}: new report",
+        "recurring_detected.title": "Recurring items created: {count}",
+        "recurring_detected.body": "Open Securo to check them.",
         "default.title": "Securo",
         "default.body": "Open Securo to see it.",
     },
@@ -150,6 +157,13 @@ _TEXTS: dict[str, dict[str, str]] = {
         "group_settlement.title": "{actor} registrou um pagamento",
         "group_settlement.body": "{group}",
         "backup_failed.title": "O backup agendado falhou",
+        "category_suggestions.title": "Categorias para revisar: {count}",
+        "quota_excess.title": "Sua conta está acima dos limites",
+        "account_closing.title": "Sua conta será encerrada em {date}",
+        "account_closing.body": "Abra o Securo para baixar um backup.",
+        "agent_routine.title": "{routine}: novo relatório",
+        "recurring_detected.title": "Recorrências criadas: {count}",
+        "recurring_detected.body": "Abra o Securo para conferir.",
         "default.title": "Securo",
         "default.body": "Abra o Securo para ver.",
     },
@@ -178,7 +192,7 @@ def _date(value: Any, language: str) -> str:
 
 
 def _budgets(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """The budgets one alert says (ADR 0056); one budget for rows from before it."""
+    """The budgets one alert says (ADR 0117); one budget for rows from before it."""
     budgets = data.get("budgets")
     return budgets if isinstance(budgets, list) else [data]
 
@@ -203,11 +217,25 @@ def _target(kind: str, data: dict[str, Any]) -> str:
         return f"/invoices/{data['invoice_id']}"
     if kind in ("group_expense", "group_settlement") and data.get("group_id"):
         return f"/groups/{data['group_id']}"
+    if kind == "agent_routine" and data.get("agent_id") and data.get("run_id"):
+        return f"/agents/{data['agent_id']}?tab=routines&run={data['run_id']}"
+    if kind.startswith("plugin:"):
+        # Its words are the plugin's own and may hold amounts, so the lock
+        # screen gets the default text; a tap leads to what it is about.
+        if data.get("transaction_id"):
+            return f"/transactions?open={quote(str(data['transaction_id']), safe='')}"
+        if data.get("account_id"):
+            return f"/accounts/{data['account_id']}"
+        if data.get("plugin_id"):
+            return f"/plugins/{data['plugin_id']}"
     return {
         "recurring_failed": "/recurring",
         "budget_threshold": "/budgets",
         "flag_overdue": "/transactions?flagged=overdue",
         "reconciliation_pending": "/rules?tab=queue",
+        "category_suggestions": "/rules?tab=queue",
+        "account_closing": "/backups",
+        "recurring_detected": "/recurring?source=detected",
         "backup_failed": "/backups",
     }.get(kind, "/notifications")
 
@@ -233,7 +261,9 @@ def render(message: Message) -> dict[str, Any]:
         "count": data.get("count", ""),
         "list": data.get("list", ""),
         "percent": _percent(budget) if message.kind == "budget_threshold" else "",
-        "date": _date(data.get("date", ""), language),
+        # The routine's name, never the report's title: the agent writes that, amounts included.
+        "routine": data.get("routine", ""),
+        "date": _date(data.get("date") or data.get("closing_on") or "", language),
     }
     key = _key(message.kind, data)
     title = texts.get(f"{key}.title")

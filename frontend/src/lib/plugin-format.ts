@@ -1,4 +1,4 @@
-import { Code2, Database, LayoutPanelTop, type LucideIcon } from 'lucide-react'
+import { Bot, Code2, Database, LayoutPanelTop, type LucideIcon } from 'lucide-react'
 
 import type { PluginType } from '@/lib/plugin-catalog'
 
@@ -6,6 +6,15 @@ export const TYPE_ICON: Record<PluginType, LucideIcon> = {
   data: Database,
   interface: LayoutPanelTop,
   code: Code2,
+  agents: Bot,
+}
+
+/** A link to the plugin's own repository, written as GitHub writes it: `#12`, or `v1.0.0...v1.1.0` for a comparison. */
+export function repositoryLinkLabel(href: string, repository: string): string | null {
+  if (!href.toLowerCase().startsWith(`${repository.toLowerCase()}/`)) return null
+  const path = href.slice(repository.length + 1)
+  const number = /^(?:pull|issues)\/(\d+)$/.exec(path)
+  return number ? `#${number[1]}` : (/^compare\/([^/?#]+)$/.exec(path)?.[1] ?? null)
 }
 
 /** "3 days ago" in the UI language. */

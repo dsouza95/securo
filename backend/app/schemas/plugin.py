@@ -64,7 +64,7 @@ class PluginReportDefinitionRead(BaseModel):
     name: dict[str, str]
     description: dict[str, str] | None = None
     code: bool = False
-    inputs: list[Literal["transactions", "accounts", "categories"]] = []
+    inputs: list[Literal["transactions", "accounts", "categories", "goals", "assets", "asset_transactions"]] = []
     measure: Literal["expenses", "income", "net"]
     group_by: Literal["category", "category_group", "payee", "account", "month"] | None = None
     chart: Literal["bar", "line", "area", "pie", "table"]
@@ -127,6 +127,8 @@ class PluginCatalogRead(BaseModel):
     )
     installed_version: str | None
     update_available: bool
+    newer_version: str | None = Field(default=None, description="A newer release this Securo can't run yet.")
+    newer_min_securo_version: str | None = Field(default=None, description="The Securo that newer release needs.")
 
 
 class PluginRefRead(BaseModel):
@@ -164,16 +166,42 @@ class PluginRuleRead(BaseModel):
     actions: list[PluginRuleActionRead]
 
 
+class PluginNotificationRead(BaseModel):
+    key: str
+    name: dict[str, str]
+    description: dict[str, str] | None = None
+    mode: Literal["event", "condition"] = Field(
+        description="event: told once, done once read. condition: holds while the plugin keeps returning it."
+    )
+
+
 class PluginContentsRead(BaseModel):
     category_groups: list[PluginGroupRead]
     categories: list[PluginCategoryRead]
     rules: list[PluginRuleRead]
     integrations: list[PluginIntegrationRead] = []
+    mcp_servers: list[dict[str, Any]] = Field(
+        default=[], description="MCP servers for the agents (ADR 0069): key, name, description, host."
+    )
     network: list[PluginHostRead] = []
     api_scopes: list[PluginScopeRead] = []
     themes: list[PluginThemeRead] = []
     reports: list[PluginReportDefinitionRead] = []
     widgets: list[PluginWidgetDefinitionRead] = []
+    notifications: list[PluginNotificationRead] = Field(
+        default=[], description="Notifications its integrations can raise (ADR 0098)."
+    )
+
+
+class PluginReleaseNotesRead(BaseModel):
+    """What one release of a plugin changed."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    version: str
+    release: str = Field(description="The release's tag.")
+    published_at: datetime | None
+    notes: str = Field(description="Markdown, from the catalog's verified copy; empty when the author wrote none.")
 
 
 class PluginDetailRead(BaseModel):
@@ -182,6 +210,8 @@ class PluginDetailRead(BaseModel):
     plugin: PluginCatalogRead
     readme: str | None = Field(description="Markdown, from the catalog's verified copy.")
     contents: PluginContentsRead | None = Field(description="Null when this Securo can't read what it contains.")
+    releases: list[PluginReleaseNotesRead] = Field(description="Every release with its notes, newest first.")
+    whats_new: list[str] = Field(description="The versions among them that an update would bring.")
 
 
 class PluginItemRead(BaseModel):
@@ -214,6 +244,10 @@ class PluginPlanRead(BaseModel):
     themes: "PluginThemeChangesRead | None" = Field(
         default=None, description="Themes the action adds to the library and takes out of it."
     )
+    whats_new: list[PluginReleaseNotesRead] = Field(
+        default=[], description="The releases it brings, newest first; on an install, only the one installed."
+    )
+    repository: str | None = Field(default=None, description="The plugin's GitHub repository, in the preview of an install or update.")
 
 
 class PluginThemeNameRead(BaseModel):
@@ -244,6 +278,13 @@ class PluginCodeConsentRead(BaseModel):
     connections: int = Field(description="Connections in this workspace; removed along with the plugin.")
     drops_code: bool = Field(default=False, description="An update to a version without code: connections go too.")
     unlinks: int = Field(default=0, description="Bank connections the change ends; their accounts stay, as manual ones.")
+    mcp_servers: list[dict[str, Any]] | None = Field(
+        default=None, description="MCP servers the agents would call, and on which host (ADR 0069)."
+    )
+    runs_code: bool = Field(default=True, description="False when the plugin only describes MCP servers.")
+    removed_mcp_servers: list[dict[str, Any]] | None = Field(
+        default=None, description="On an update: MCP servers the new version no longer brings."
+    )
 
 
 class PluginConnectionRead(BaseModel):

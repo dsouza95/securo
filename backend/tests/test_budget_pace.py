@@ -1,4 +1,4 @@
-"""Whether a budget is on track for the month (ADR 0055)."""
+"""Whether a budget is on track for the month (ADR 0116)."""
 from datetime import date
 from decimal import Decimal
 

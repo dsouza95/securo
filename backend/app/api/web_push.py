@@ -1,4 +1,4 @@
-"""The requester's devices that receive push notifications (ADR 0051).
+"""The requester's devices that receive push notifications (ADR 0112).
 
 Mounted only with WEB_PUSH_ENABLED. Personal, like the rest of notifications:
 a device belongs to a person, not to a workspace, and which kinds reach it is

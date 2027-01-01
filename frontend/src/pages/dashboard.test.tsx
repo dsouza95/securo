@@ -1,13 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import DashboardPage from '@/pages/dashboard'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { WorkspaceContext } from '@/contexts/workspace-context'
+import type { ModuleId } from '@/lib/modules'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import { monthLabel } from '@/lib/month-utils'
 import { renderWithProviders, t } from '@/test/utils'
-import type { Account, DashboardSummary } from '@/types'
+import type { Account, DashboardSummary, TransactionCalendarResponse } from '@/types'
+
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('sonner')>()),
+  toast: toastMock,
+}))
 
 const layouts = vi.hoisted(() => ({
   saved: {} as Record<string, { id: string }[] | null>,
@@ -21,8 +30,13 @@ const api = vi.hoisted(() => ({
     balanceHistory: vi.fn(),
     balanceHistoryMonths: vi.fn(),
     projectedTransactions: vi.fn(),
+    monthSheet: vi.fn(),
   },
-  transactions: { list: vi.fn(), calendar: vi.fn(), update: vi.fn(), get: vi.fn() },
+  admin: { accountingMode: vi.fn() },
+  transactions: {
+    list: vi.fn(), calendar: vi.fn(), update: vi.fn(), get: vi.fn(),
+    attachments: { list: async () => [] },
+  },
   budgets: { comparison: vi.fn() },
   categories: { list: vi.fn(), listIncludingHidden: vi.fn() },
   categoryGroups: { list: vi.fn(), listIncludingHidden: vi.fn() },
@@ -36,6 +50,7 @@ const api = vi.hoisted(() => ({
   fiscal: { taxIdKinds: vi.fn() },
   rules: { create: vi.fn(), list: vi.fn() },
   settings: { attachments: vi.fn() },
+  timezones: { list: async () => ({ timezones: ['UTC'], default: 'UTC' }) },
   info: { get: vi.fn() },
   plugins: { installed: vi.fn() },
   reports: { plugin: vi.fn() },
@@ -58,11 +73,21 @@ vi.mock('@/lib/api', () => api)
 vi.mock('@/hooks/use-display-locale', () => ({
   useDisplayLocale: () => 'en-US',
   useDateLocale: () => 'en-US',
+  useDisplayLocaleSettled: () => true,
+  useDisplayLocaleFailed: () => false,
 }))
 
+const privacy = vi.hoisted(() => ({ on: false }))
 vi.mock('@/hooks/use-privacy-mode', () => ({
-  usePrivacyMode: () => ({ mask: (value: string) => value, privacyMode: false, MASK: '••••' }),
+  usePrivacyMode: () => ({
+    mask: (value: string) => (privacy.on ? '••••' : value),
+    privacyMode: privacy.on,
+    MASK: '••••',
+  }),
 }))
+
+// Covered on its own in getting-started-card.test.tsx.
+vi.mock('@/components/getting-started-card', () => ({ GettingStartedCard: () => null }))
 
 const preferences = vi.hoisted(() => ({ currency_display: 'USD' }))
 
@@ -72,7 +97,8 @@ vi.mock('@/contexts/auth-context', () => ({
 
 const collectionFilter = vi.hoisted(() => ({ activeAccountIds: null as string[] | null, activeWalletIds: null as string[] | null }))
 
-vi.mock('@/contexts/collection-filter-context', () => ({
+vi.mock('@/contexts/collection-filter-context', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/contexts/collection-filter-context')>(),
   useCollectionFilter: () => collectionFilter,
 }))
 
@@ -171,6 +197,7 @@ beforeEach(() => {
   })
   api.dashboard.balanceHistoryMonths.mockResolvedValue([])
   api.dashboard.projectedTransactions.mockResolvedValue([])
+  api.admin.accountingMode.mockResolvedValue({ mode: 'cash' })
   api.transactions.list.mockResolvedValue({ items: [], total: 0 })
   api.budgets.comparison.mockResolvedValue([])
   api.categories.list.mockResolvedValue([])
@@ -200,6 +227,69 @@ beforeEach(() => {
   api.info.get.mockRejectedValue(new Error('no info'))
 })
 
+describe('Dashboard detailed balance', () => {
+  const openMarch = () => renderWithProviders(
+    <WorkspaceContext.Provider value={{ canWrite: true, hasModule: () => true } as never}>
+      <TooltipProvider><DashboardPage /></TooltipProvider>
+    </WorkspaceContext.Provider>,
+    { route: '/?month=2026-03' },
+  )
+
+  beforeEach(() => {
+    localStorage.clear()
+    const empty = { rows: [], total: '0' }
+    api.dashboard.monthSheet.mockResolvedValue({
+      month: '2026-03-01', today: '2026-09-12', currency: 'USD', income: empty, fixed: empty, cards: empty, variable: empty,
+      opening_balance: '100.00', result: '0', outside: '0', outside_items: [], outside_ahead: [], days: [],
+      balance: '1000.00', expected_balance: '750.00',
+    })
+  })
+
+  afterEach(() => localStorage.clear())
+
+  it('leads with what the month should leave, beside what the accounts hold', async () => {
+    openMarch()
+
+    await userEvent.click(await screen.findByRole('button', { name: t('dashboard.detailedView') }))
+
+    const heading = await screen.findByText(t('widgets.monthSheet.leftExpected'))
+    expect(heading.parentElement!.nextElementSibling).toHaveTextContent(formatCurrency(750, 'USD', 'en-US'))
+    expect(screen.getByText(t('widgets.monthSheet.inAccounts')).nextElementSibling).toHaveTextContent(formatCurrency(1000, 'USD', 'en-US'))
+  })
+
+  it('does not read the month sheet once the balance card is off the dashboard', async () => {
+    localStorage.setItem('securo.dashboard.overviewDetailed', 'true')
+    layouts.saved = { dashboard: [{ id: 'uncategorized' }] }
+    openMarch()
+
+    await waitFor(() => expect(api.dashboard.summary).toHaveBeenCalled())
+    expect(api.dashboard.monthSheet).not.toHaveBeenCalled()
+  })
+
+  it('asks for the chosen accounting mode only while detailed, keeps the figures meanwhile, and remembers both', async () => {
+    const { unmount } = openMarch()
+    await userEvent.click(await screen.findByRole('button', { name: t('dashboard.detailedView') }))
+    const accrual = await screen.findByRole('switch', { name: t('widgets.monthSheet.accrual') })
+    const modes = () => api.dashboard.summary.mock.calls.map((call) => call[4])
+    expect(modes()).not.toContain('accrual')
+
+    api.dashboard.summary.mockReturnValueOnce(new Promise(() => {}))
+    await userEvent.click(accrual)
+
+    await waitFor(() => expect(modes()).toContain('accrual'))
+    // Still loading: the headline did not give way to a skeleton.
+    expect(screen.getByText(t('widgets.monthSheet.leftExpected')).parentElement!.nextElementSibling)
+      .toHaveTextContent(formatCurrency(750, 'USD', 'en-US'))
+    unmount()
+
+    openMarch()
+    expect(await screen.findByRole('switch', { name: t('widgets.monthSheet.accrual') })).toBeChecked()
+    api.dashboard.summary.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: t('dashboard.summaryView') }))
+    await waitFor(() => expect(modes()).toContain(undefined))
+  })
+})
+
 describe('Dashboard net worth breakdown', () => {
   it('counts a shared credit line once in the credit card total', async () => {
     const { user } = renderWithProviders(
@@ -214,6 +304,27 @@ describe('Dashboard net worth breakdown', () => {
     const tooltip = await screen.findByRole('tooltip')
     const cardRow = within(tooltip).getByText(t('dashboard.creditCardBalance')).parentElement!
     expect(cardRow).toHaveTextContent(formatCurrency(-500, 'USD', 'en-US'))
+  })
+
+  // A tooltip alone never opens on touch, so a phone had no way to read the breakdown.
+  it('shows the breakdown on a tap of the "i"', async () => {
+    const { user } = renderWithProviders(
+      <TooltipProvider delayDuration={0}>
+        <DashboardPage />
+      </TooltipProvider>,
+    )
+
+    await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
+    const info = screen.getByRole('button', { name: 'i' })
+    // A 44 px tap area on a phone (docs/DESIGN.md) around the 14 px dot.
+    expect(info).toHaveClass('relative', 'after:size-11', 'sm:after:hidden')
+    await user.pointer([{ keys: '[TouchA]', target: info }])
+
+    const breakdown = await screen.findByRole('dialog')
+    expect(breakdown).toHaveTextContent(t('dashboard.netWorthTooltip'))
+    expect(within(breakdown).getByText(t('dashboard.creditCardBalance')).parentElement).toHaveTextContent(
+      formatCurrency(-500, 'USD', 'en-US'),
+    )
   })
 
   it('lists mortgage debt as its own row instead of cash', async () => {
@@ -286,7 +397,7 @@ describe('Dashboard net worth breakdown', () => {
 
     await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
     const heading = screen.getByText(t('dashboard.availableBalance'))
-    expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(300, 'USD', 'en-US'))
+    expect(heading.parentElement!.nextElementSibling).toHaveTextContent(formatCurrency(300, 'USD', 'en-US'))
     const chip = screen.getByText('Checking').closest('a')!
     expect(chip).toHaveTextContent(formatCurrency(300, 'USD', 'en-US'))
 
@@ -337,7 +448,7 @@ describe('Dashboard net worth breakdown', () => {
 
     await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
     const heading = screen.getByText(t('dashboard.availableBalance'))
-    expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(0, 'USD', 'en-US'))
+    expect(heading.parentElement!.nextElementSibling).toHaveTextContent(formatCurrency(0, 'USD', 'en-US'))
     await user.hover(screen.getByRole('button', { name: 'i' }))
 
     const tooltip = await screen.findByRole('tooltip')
@@ -449,7 +560,7 @@ describe('Dashboard available balance with reserves', () => {
     const currency = values.balance_primary == null ? values.currency : 'USD'
     expect(chip).toHaveTextContent(formatCurrency(values.expected, currency, 'en-US'))
     const heading = screen.getByText(t('dashboard.availableBalance'))
-    expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(values.expected, 'USD', 'en-US'))
+    expect(heading.parentElement!.nextElementSibling).toHaveTextContent(formatCurrency(values.expected, 'USD', 'en-US'))
     await user.hover(screen.getByRole('button', { name: 'i' }))
     const tooltip = await screen.findByRole('tooltip')
     const row = within(tooltip).getByText(t('dashboard.cashBalance')).parentElement!
@@ -476,11 +587,50 @@ describe('Dashboard available balance without an FX rate', () => {
     expect(screen.getByText(t('transactions.fxFallbackBanner'))).toBeInTheDocument()
   })
 
+  it('does not flag the total for an unconverted account with a zero balance', async () => {
+    api.accounts.list.mockResolvedValue([
+      account({ id: 'checking', name: 'Checking', current_balance: 1000 }),
+      account({ id: 'ron', name: 'Lei Savings', type: 'savings', currency: 'RON', current_balance: 0, fx_fallback: true }),
+    ])
+    renderDashboard()
+
+    await screen.findByText('Lei Savings')
+    expect(screen.queryByText(t('transactions.fxFallbackBanner'))).not.toBeInTheDocument()
+  })
+
   it('does not flag the total when every account is converted', async () => {
     renderDashboard()
 
     await screen.findByText('Checking')
     expect(screen.queryByText(t('transactions.fxFallbackBanner'))).not.toBeInTheDocument()
+  })
+})
+
+describe('Dashboard balance netting switch', () => {
+  function renderDashboard() {
+    return renderWithProviders(
+      <TooltipProvider delayDuration={0}>
+        <DashboardPage />
+      </TooltipProvider>,
+      { route: '/?month=2026-04' },
+    )
+  }
+
+  const lastHistoryCall = () => api.dashboard.balanceHistory.mock.calls.at(-1)
+
+  it('always asks for the netted balance and offers no switch', async () => {
+    renderDashboard()
+
+    await waitFor(() => expect(lastHistoryCall()?.[3]).toBe(true))
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('asks for the netted balance with a collection too', async () => {
+    collectionFilter.activeAccountIds = ['checking']
+    renderDashboard()
+
+    await waitFor(() => expect(lastHistoryCall()?.[3]).toBe(true))
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 })
 
@@ -565,7 +715,7 @@ describe('Dashboard balance comparisons', () => {
     // The legend shows the month itself, not the median wording.
     expect(screen.getAllByText(month('2026-02')).some((el) => !el.closest('button'))).toBe(true)
     expect(screen.queryByText(t('dashboard.balanceMedianLegend'))).not.toBeInTheDocument()
-    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-02-01'])
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-02-01'], true)
   })
 
   it('does not carry a comparison month past its last known day', async () => {
@@ -819,12 +969,53 @@ describe('Dashboard balance comparisons', () => {
       expect(screen.getByRole('button', { name: (name) => name.startsWith(t('dashboard.compareMonths')) }))
         .toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
     })
+    // The server picks the same default, so the chart is asked for once, without months.
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledTimes(1)
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, undefined, true)
+  })
+
+  it('compares to the months the chart came with when the list of months differs', async () => {
+    api.dashboard.balanceHistoryMonths.mockResolvedValue(['2026-02', '2026-03'])
+    api.dashboard.balanceHistory.mockResolvedValue({
+      current: [],
+      opening_balance: 0,
+      baseline: [],
+      comparison: [],
+      comparison_months: ['2026-02'],
+      comparison_month: '2026-02',
+      comparison_opening_balance: 0,
+    })
+
+    renderDashboard('/?month=2026-04')
+
+    await waitFor(() => expect(api.dashboard.balanceHistoryMonths).toHaveBeenCalled())
+    // One month: the picker is named after it, not "Compare months (2)".
     await waitFor(() => {
-      expect(api.dashboard.balanceHistory).toHaveBeenCalledWith(
-        '2026-04-01',
-        undefined,
-        ['2025-06-01', '2026-03-01'],
-      )
+      expect(screen.getByRole('button', { name: monthLabel('2026-02', 'en') })).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('button', { name: `${t('dashboard.compareMonths')} (2)` })).not.toBeInTheDocument()
+  })
+
+  it('asks for the chart without waiting for the list of months', async () => {
+    api.dashboard.balanceHistoryMonths.mockReturnValue(new Promise(() => {}))
+    api.dashboard.balanceHistory.mockResolvedValue({
+      current: [],
+      opening_balance: 0,
+      baseline: [],
+      comparison: null,
+      comparison_months: ['2026-01', '2026-03'],
+      comparison_month: null,
+      comparison_opening_balance: null,
+    })
+
+    renderDashboard('/?month=2026-04')
+
+    await waitFor(() => {
+      expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, undefined, true)
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: (name) => name.startsWith(t('dashboard.compareMonths')) }))
+        .toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
     })
   })
 
@@ -864,7 +1055,7 @@ describe('Dashboard balance comparisons', () => {
     await user.click(screen.getByRole('button', { name: 'Compare April with March' }))
 
     expect(await screen.findByRole('heading', { name: 'April 2026' })).toBeInTheDocument()
-    await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-03-01']))
+    await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-03-01'], true))
     expect(screen.getByTestId('location-search')).toHaveTextContent('comparison_month=2026-03')
   })
 
@@ -898,7 +1089,7 @@ describe('Dashboard balance comparisons', () => {
       expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
         '2026-04-01',
         undefined,
-        ['2026-02-01', '2026-03-01'],
+        ['2026-02-01', '2026-03-01'], true,
       )
     })
     expect(await selectorButton()).toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
@@ -915,7 +1106,7 @@ describe('Dashboard balance comparisons', () => {
       expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
         '2026-04-01',
         undefined,
-        ['2026-02-01'],
+        ['2026-02-01'], true,
       )
     })
     expect(await selectorButton('2026-02')).toHaveTextContent(month('2026-02'))
@@ -953,6 +1144,37 @@ describe('Dashboard net worth without an FX rate', () => {
   })
 })
 
+describe('Dashboard all caught up banner', () => {
+  const renderDashboard = () => renderWithProviders(
+    <TooltipProvider delayDuration={0}>
+      <DashboardPage />
+    </TooltipProvider>,
+  )
+
+  it('shows when the workspace has accounts and nothing waits for a category', async () => {
+    renderDashboard()
+
+    expect(await screen.findByText(t('dashboard.allCategorized'))).toBeInTheDocument()
+  })
+
+  it('stays hidden in a workspace with no data yet', async () => {
+    api.accounts.list.mockResolvedValue([])
+    api.dashboard.summary.mockResolvedValue({
+      ...summary,
+      total_balance: {},
+      total_balance_primary: 0,
+      projected_balance: {},
+      projected_balance_primary: 0,
+      accounts_count: 0,
+    })
+    renderDashboard()
+
+    await waitFor(() => expect(api.dashboard.summary).toHaveBeenCalled())
+    await screen.findAllByText(formatCurrency(0, 'USD', 'en-US'))
+    expect(screen.queryByText(t('dashboard.allCategorized'))).not.toBeInTheDocument()
+  })
+})
+
 describe('Dashboard refresh button', () => {
   it('refetches page data when the refresh button is clicked', async () => {
     const { user, queryClient } = renderWithProviders(
@@ -985,7 +1207,7 @@ describe('Dashboard refresh button', () => {
     )
 
     await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
-      '2026-04-01', undefined, ['2026-02-01'],
+      '2026-04-01', undefined, ['2026-02-01'], true,
     ))
     const historyCalls = api.dashboard.balanceHistory.mock.calls.length
     const monthOptionsCalls = api.dashboard.balanceHistoryMonths.mock.calls.length
@@ -997,10 +1219,54 @@ describe('Dashboard refresh button', () => {
       expect(api.dashboard.balanceHistoryMonths.mock.calls.length).toBeGreaterThan(monthOptionsCalls)
     })
     expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
-      '2026-04-01', undefined, ['2026-02-01'],
+      '2026-04-01', undefined, ['2026-02-01'], true,
     )
     expect(screen.getByTestId('location-search')).toHaveTextContent('comparison_month=2026-02')
   })
+})
+
+
+it('leaves dashboard-hidden rows out of the month list and keeps ignored ones (#2056)', async () => {
+  api.transactions.list.mockResolvedValue({
+    items: [{
+      id: 'ignored-row', description: 'Ignored refund', date: '2026-11-20', type: 'credit',
+      amount: 12, amount_primary: 12, currency: 'USD', status: 'posted', category: null,
+      attachment_count: 0, splits: [], is_ignored: true,
+    }],
+    total: 1,
+  })
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  await waitFor(() => expect(api.transactions.list.mock.calls.some(([params]) =>
+    params?.exclude_transfers === true
+    && params?.exclude_hidden_from_dashboard === true
+    && params?.exclude_ignored === undefined)).toBe(true))
+  expect(await screen.findAllByText('Ignored refund')).not.toHaveLength(0)
+})
+
+
+it('moves back a page when the last row on it leaves the list (#2056)', async () => {
+  const row = (n: number) => ({
+    id: `row-${n}`, description: `Row ${n}`, date: `2026-11-${String(28 - n).padStart(2, '0')}`,
+    type: 'debit', amount: n, amount_primary: n, currency: 'USD', status: 'posted', category: null,
+    attachment_count: 0, splits: [], is_ignored: false,
+  })
+  const rows = Array.from({ length: 11 }, (_, i) => row(i + 1))
+  api.transactions.list.mockResolvedValue({ items: rows, total: rows.length })
+  const { user, queryClient } = renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  await user.click(await screen.findByRole('button', { name: t('common.next') }))
+  expect(await screen.findAllByText('Row 11')).not.toHaveLength(0)
+
+  // The only row on page 2 is hidden from the dashboard elsewhere.
+  api.transactions.list.mockResolvedValue({ items: rows.slice(0, 10), total: 10 })
+  await act(() => queryClient.invalidateQueries({ queryKey: ['transactions'] }))
+  expect(await screen.findAllByText('Row 1')).not.toHaveLength(0)
+  expect(screen.queryByText('Row 11')).not.toBeInTheDocument()
+
+  // The row coming back does not move the list to page 2 by itself.
+  api.transactions.list.mockResolvedValue({ items: rows, total: rows.length })
+  await act(() => queryClient.invalidateQueries({ queryKey: ['transactions'] }))
+  expect(await screen.findAllByText('1 / 2')).not.toHaveLength(0)
+  expect(screen.getAllByText('Row 1')).not.toHaveLength(0)
 })
 
 
@@ -1050,6 +1316,27 @@ it('switches the Income drill-down to the user share when the collection is clea
   expect(await within(screen.getByRole('complementary')).findByText('+$40.00')).toBeInTheDocument()
 })
 
+
+it('lists only the user share of a split expense in a category drill-down, like its total', async () => {
+  api.dashboard.spendingByCategory.mockResolvedValue([
+    { category_id: 'concerts', category_name: 'Concerts', projected_total: 30, total: 30 },
+  ])
+  api.transactions.list.mockResolvedValue({
+    items: [{
+      id: 'tickets', description: 'Tickets for seven', date: '2026-11-23', type: 'debit',
+      amount: 100, amount_primary: 100, currency: 'USD', status: 'posted', category: null,
+      attachment_count: 0, splits: [], is_shared: true, viewer_share: 30, user_id: 'friend',
+    }],
+    total: 1,
+  })
+  const { user } = renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  await user.click(await screen.findByText('Concerts'))
+  const panel = screen.getByRole('complementary')
+  // The row lists the user's $30 share, not the $100 paid, as the category total does.
+  expect(await within(panel).findByText('-$30.00')).toBeInTheDocument()
+  expect(within(panel).queryByText('-$100.00')).not.toBeInTheDocument()
+  expect(within(panel).getByText(/part of \$100\.00/)).toBeInTheDocument()
+})
 
 it('identifies each category in its spending progress bar accessible name', async () => {
   api.dashboard.spendingByCategory.mockResolvedValue([
@@ -1197,13 +1484,166 @@ describe('Dashboard arranged from the library', () => {
   })
 })
 
+const uncategorized = (id: string, description: string, date: string) => ({
+  id, description, date, account_id: 'checking', category_id: null, category: null,
+  payee: null, payee_id: null, amount: 12, amount_primary: 12, currency: 'USD', type: 'debit' as const,
+  status: 'posted', source: 'manual', notes: null, attachment_count: 0, splits: [],
+  viewer_share: null, is_shared: false, user_id: 'user-1', transfer_pair_id: null,
+  is_ignored: false, tags: [],
+})
+
+it('returns focus to the Dashboard calendar date on closing the transaction editor on mobile', async ({ onTestFinished }) => {
+  const matchMedia = window.matchMedia
+  const viewport = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === '(width < 64rem)',
+  }))
+  onTestFinished(() => { viewport.mockRestore() })
+  layouts.saved = { dashboard: [{ id: 'transactions' }] }
+  const transaction = uncategorized('expense', 'Groceries', '2026-09-02')
+  const calendar: TransactionCalendarResponse = {
+    month: '2026-09-01',
+    currency: 'USD',
+    account_ids: null,
+    days: [{
+      date: transaction.date,
+      in_month: true,
+      ending_balance: 88,
+      income: 0,
+      expense: transaction.amount,
+      transfer_net: 0,
+      actual_income: 0,
+      actual_expense: transaction.amount,
+      actual_transfer_net: 0,
+      projected_income: 0,
+      projected_expense: 0,
+      projected_transfer_net: 0,
+      actual_count: 1,
+      projected_count: 0,
+      has_income: false,
+      has_expense: true,
+      has_transfer: false,
+      items: [{
+        ...transaction,
+        kind: 'actual',
+        recurring_id: null,
+        account_name: 'Checking',
+        category_name: null,
+        category_icon: null,
+        category_color: null,
+        is_transfer: false,
+        exclude_from_pnl: false,
+      }],
+    }],
+  }
+  api.transactions.calendar.mockResolvedValueOnce(calendar)
+  api.transactions.get.mockResolvedValueOnce(transaction)
+  const { user } = renderWithProviders(<DashboardPage />, { route: '/?month=2026-09&view=calendar' })
+
+  const date = await screen.findByRole('button', { name: /September 2, 2026/ })
+  await user.click(date)
+  const day = await screen.findByRole('dialog', { name: 'Wednesday, September 2' })
+  await user.click(within(day).getByRole('button', { name: /Groceries/ }))
+
+  const editor = await screen.findByRole('dialog', { name: t('common.edit') })
+  expect(within(editor).getByDisplayValue(transaction.description)).toBeVisible()
+  await user.keyboard('{Escape}')
+
+  await waitFor(() => expect(editor).not.toBeInTheDocument())
+  await waitFor(() => expect(date).toHaveFocus())
+})
+
 describe('Dashboard uncategorized drill-down', () => {
-  const uncategorized = (id: string, description: string, date: string) => ({
-    id, description, date, account_id: 'checking', category_id: null, category: null,
-    payee: null, payee_id: null, amount: 12, amount_primary: 12, currency: 'USD', type: 'debit',
-    status: 'posted', source: 'manual', notes: null, attachment_count: 0, splits: [],
-    viewer_share: null, is_shared: false, user_id: 'user-1', transfer_pair_id: null,
-    is_ignored: false, tags: [],
+  it('lists the rows the counter counts: this workspace, open accounts only', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, pending_categorization: 1, pending_categorization_amount: 12 })
+    api.transactions.list.mockImplementation(async (params?: { uncategorized?: boolean }) => (
+      params?.uncategorized
+        ? { items: [uncategorized('first', 'First uncategorized', '2026-09-01')], total: 1 }
+        : { items: [], total: 0 }
+    ))
+
+    const { user } = renderWithProviders(
+      <TooltipProvider delayDuration={0}>
+        <DashboardPage />
+      </TooltipProvider>,
+      { route: '/?month=2026-09' },
+    )
+
+    await user.click(await screen.findByText(t('dashboard.categorizeNow'), { exact: false }))
+    expect(await screen.findByText('First uncategorized')).toBeInTheDocument()
+    expect(api.transactions.list).toHaveBeenCalledWith(expect.objectContaining({
+      uncategorized: true,
+      workspace_only: true,
+      open_accounts_only: true,
+    }))
+  })
+
+  it('offers a rule for the rows like it after a quick pick', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, pending_categorization: 2, pending_categorization_amount: 24 })
+    api.categories.list.mockResolvedValue([
+      { id: 'cat-invest', name: 'Investments', icon: null, color: '#10b981', group_id: null },
+    ])
+    api.transactions.list.mockImplementation(async (params?: { uncategorized?: boolean }) => (
+      params?.uncategorized
+        ? { items: [uncategorized('first', 'Investment income', '2026-09-01')], total: 1 }
+        : { items: [], total: 0 }
+    ))
+    api.transactions.update.mockResolvedValue({})
+    toastMock.success.mockClear()
+
+    const workspace = { canWrite: true, hasModule: () => true }
+    const { user } = renderWithProviders(
+      <WorkspaceContext.Provider value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}>
+        <TooltipProvider delayDuration={0}><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+      { route: '/?month=2026-09' },
+    )
+
+    await user.click(await screen.findByText(t('dashboard.categorizeNow'), { exact: false }))
+    await user.click(await screen.findByRole('button', { name: t('dashboard.drillDownQuickCategorize') }))
+    await user.click(await screen.findByText('Investments'))
+
+    await waitFor(() => expect(api.transactions.update).toHaveBeenCalledWith('first', { category_id: 'cat-invest' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
+    const [message, options] = toastMock.success.mock.calls.at(-1)!
+    expect(message).toBe(t('dashboard.quickCategorized'))
+    expect(options.action.label).toBe(t('transactions.createRule'))
+
+    act(() => options.action.onClick())
+
+    // The rule dialog opens on the picked row: its description, its new category.
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByDisplayValue('Investment income')).toBeInTheDocument()
+    expect(within(dialog).getByText('Investments')).toBeInTheDocument()
+  })
+
+  it('offers no rule after a quick pick when the Rules module is off', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, pending_categorization: 2, pending_categorization_amount: 24 })
+    api.categories.list.mockResolvedValue([
+      { id: 'cat-invest', name: 'Investments', icon: null, color: '#10b981', group_id: null },
+    ])
+    api.transactions.list.mockImplementation(async (params?: { uncategorized?: boolean }) => (
+      params?.uncategorized
+        ? { items: [uncategorized('first', 'Investment income', '2026-09-01')], total: 1 }
+        : { items: [], total: 0 }
+    ))
+    api.transactions.update.mockResolvedValue({})
+    toastMock.success.mockClear()
+
+    const workspace = { canWrite: true, hasModule: (id: ModuleId) => id !== 'rules' }
+    const { user } = renderWithProviders(
+      <WorkspaceContext.Provider value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}>
+        <TooltipProvider delayDuration={0}><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+      { route: '/?month=2026-09' },
+    )
+
+    await user.click(await screen.findByText(t('dashboard.categorizeNow'), { exact: false }))
+    await user.click(await screen.findByRole('button', { name: t('dashboard.drillDownQuickCategorize') }))
+    await user.click(await screen.findByText('Investments'))
+
+    await waitFor(() => expect(api.transactions.update).toHaveBeenCalledWith('first', { category_id: 'cat-invest' }))
+    expect(toastMock.success).not.toHaveBeenCalledWith(t('dashboard.quickCategorized'), expect.anything())
   })
 
   it('saves a row and loads the next one into the open dialog with Save & Next', async () => {
@@ -1442,8 +1882,276 @@ it('asks every spending widget for installments only once that filter is picked'
   await user.click(await screen.findByRole('option', { name: t('dashboard.installmentsFilter.only') }))
 
   await waitFor(() =>
-    expect(api.dashboard.summary).toHaveBeenLastCalledWith(expect.any(String), undefined, undefined, undefined, 'only'),
+    expect(api.dashboard.summary).toHaveBeenLastCalledWith(expect.any(String), undefined, undefined, undefined, undefined, 'only'),
   )
   expect(api.dashboard.spendingByCategory).toHaveBeenLastCalledWith(expect.any(String), undefined, 'only')
   expect(api.transactions.list).toHaveBeenLastCalledWith(expect.objectContaining({ installments: 'only' }))
+})
+
+// On a managed instance a module can be off, and its routes then answer 404.
+// The dashboard reads payees, groups, goals and budgets for its widgets and
+// the transaction form, so each is asked for only when its module is on.
+describe('Dashboard with modules off', () => {
+  function renderWithModules(off: ModuleId[]) {
+    const workspace = { canWrite: true, hasModule: (id: ModuleId) => !off.includes(id) }
+    return renderWithProviders(
+      <WorkspaceContext.Provider
+        value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}
+      >
+        <TooltipProvider><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+    )
+  }
+
+  it('reads payees, groups, goals and budgets when their modules are on', async () => {
+    renderWithModules([])
+    await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
+    await waitFor(() => expect(api.payees.list).toHaveBeenCalled())
+    expect(api.groups.list).toHaveBeenCalled()
+    await waitFor(() => expect(api.goals.summary).toHaveBeenCalled())
+    await waitFor(() => expect(api.budgets.comparison).toHaveBeenCalled())
+  })
+
+  it('asks nothing of a module that is off', async () => {
+    renderWithModules(['payees', 'split_groups', 'goals', 'budgets'])
+    await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
+    // The widgets that do load have answered by now.
+    await waitFor(() => expect(api.dashboard.spendingByCategory).toHaveBeenCalled())
+    expect(api.payees.list).not.toHaveBeenCalled()
+    expect(api.groups.list).not.toHaveBeenCalled()
+    expect(api.goals.summary).not.toHaveBeenCalled()
+    expect(api.budgets.comparison).not.toHaveBeenCalled()
+  })
+})
+
+it('shows remaining debt for debt payoff goals in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-1',
+      name: 'Car Loan',
+      target_amount: 0,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 4000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 60,
+      monthly_contribution: null,
+      on_track: null,
+    },
+    {
+      id: 'save-1',
+      name: 'Emergency Fund',
+      target_amount: 10000,
+      current_amount: 2500,
+      initial_amount: 0,
+      remaining_amount: 7500,
+      is_debt_payoff: false,
+      currency: 'USD',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 25,
+      monthly_contribution: null,
+      on_track: null,
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Car Loan')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.remainingDebt', { amount: formatCurrency(4000, 'EUR', 'en-US') }))).toBeInTheDocument()
+  expect(screen.getByText('60%')).toBeInTheDocument()
+  expect(screen.getByText('Emergency Fund')).toBeInTheDocument()
+  expect(
+    screen.getByText(`${formatCurrency(2500, 'USD', 'en-US')} / ${formatCurrency(10000, 'USD', 'en-US')}`),
+  ).toBeInTheDocument()
+})
+
+it('distinguishes target-reached from paid-off for debt payoff goals in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-partial-reached',
+      name: 'Partial Debt Milestone',
+      target_amount: -2000,
+      current_amount: -2000,
+      initial_amount: -10000,
+      remaining_amount: 0,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 100,
+      monthly_contribution: null,
+      on_track: 'achieved',
+    },
+    {
+      id: 'debt-cleared',
+      name: 'Cleared Credit Card',
+      target_amount: 0,
+      current_amount: 0,
+      initial_amount: -2500,
+      remaining_amount: 0,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 100,
+      monthly_contribution: null,
+      on_track: 'achieved',
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Partial Debt Milestone')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.debtTargetReached'))).toBeInTheDocument()
+  expect(screen.getByText('Cleared Credit Card')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.debtPaidOff'))).toBeInTheDocument()
+})
+
+it('uses remaining-to-target instead of remaining-debt for an in-progress negative partial target in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-partial-active',
+      name: 'Mortgage Milestone',
+      target_amount: -2000,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 2000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 75,
+      monthly_contribution: null,
+      on_track: null,
+    },
+    {
+      id: 'debt-zero-active',
+      name: 'Car Loan Full Payoff',
+      target_amount: 0,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 4000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 60,
+      monthly_contribution: null,
+      on_track: null,
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Mortgage Milestone')).toBeInTheDocument()
+  expect(
+    screen.getByText(t('goals.remainingToTarget', { amount: formatCurrency(2000, 'EUR', 'en-US') })),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByText(t('goals.remainingDebt', { amount: formatCurrency(2000, 'EUR', 'en-US') })),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText(t('goals.remainingDebt', { amount: formatCurrency(4000, 'EUR', 'en-US') })),
+  ).toBeInTheDocument()
+})
+
+describe('Dashboard Goals widget in privacy mode', () => {
+  const GOAL = {
+    id: 'goal-trip',
+    name: 'Trip Fund',
+    target_amount: 1000,
+    current_amount: 400,
+    initial_amount: null,
+    remaining_amount: 600,
+    is_debt_payoff: false,
+    currency: 'EUR',
+    target_date: null,
+    status: 'active',
+    icon: 'target',
+    color: '#3B82F6',
+    percentage: 40,
+    monthly_contribution: null,
+    on_track: null,
+  }
+
+  afterEach(() => {
+    privacy.on = false
+  })
+
+  it('shows the progress percentage when privacy mode is off', async () => {
+    layouts.saved = { dashboard: [{ id: 'goals' }] }
+    api.goals.summary.mockResolvedValue([GOAL])
+    renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+
+    expect(await screen.findByText('Trip Fund')).toBeInTheDocument()
+    expect(screen.getByText('40%')).toBeInTheDocument()
+  })
+
+  it('masks the progress percentage when privacy mode is on', async () => {
+    privacy.on = true
+    layouts.saved = { dashboard: [{ id: 'goals' }] }
+    api.goals.summary.mockResolvedValue([GOAL])
+    renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+
+    expect(await screen.findByText('Trip Fund')).toBeInTheDocument()
+    expect(screen.queryByText('40%')).not.toBeInTheDocument()
+  })
+})
+
+describe('Dashboard month outflows card', () => {
+  const renderDashboard = () => renderWithProviders(
+    <TooltipProvider delayDuration={0}>
+      <DashboardPage />
+    </TooltipProvider>,
+  )
+
+  const outflowCard = async () => {
+    const label = await screen.findByText(t('dashboard.monthlyExpenses'))
+    return label.closest('button') as HTMLElement
+  }
+
+  it('shows money out with one minus sign', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, monthly_expenses: 1234.56, monthly_expenses_primary: 1234.56 })
+    renderDashboard()
+
+    const card = await outflowCard()
+    await waitFor(() => expect(within(card).getByText('\u2212$1,234.56')).toBeInTheDocument())
+    expect(within(card).getByText('\u2212$1,234.56')).toHaveClass('text-rose-500')
+  })
+
+  it('writes the projected expenses line with the card signs', async () => {
+    api.dashboard.summary.mockResolvedValue({
+      ...summary, monthly_expenses: 100, monthly_expenses_primary: 100,
+      projected_expenses: 150, projected_expenses_primary: 150,
+    })
+    renderDashboard()
+
+    const card = await outflowCard()
+    await waitFor(() => expect(card).toHaveTextContent(`${t('dashboard.projectedExpenses')} \u2212$150.00`))
+  })
+
+  it('shows a month where more came back than went out as money back, not with two signs', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, monthly_expenses: -65.14, monthly_expenses_primary: -65.14 })
+    renderDashboard()
+
+    const card = await outflowCard()
+    await waitFor(() => expect(within(card).getByText('+$65.14')).toBeInTheDocument())
+    expect(card.textContent).not.toMatch(/[-\u2212]{2}/)
+    // Money back reads in the colour money in does, not in the spending red.
+    expect(within(card).getByText('+$65.14')).toHaveClass('text-emerald-600')
+    expect(within(card).getByText('+$65.14')).not.toHaveClass('text-rose-500')
+  })
 })

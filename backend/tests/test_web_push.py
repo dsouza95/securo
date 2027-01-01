@@ -1,4 +1,4 @@
-"""Push notifications to devices (ADR 0051): who gets them, what they say, and dead devices."""
+"""Push notifications to devices (ADR 0112): who gets them, what they say, and dead devices."""
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -329,6 +329,16 @@ async def test_a_kind_without_words_still_shows_something():
     assert (rendered["title"], rendered["url"]) == ("Securo", "/notifications")
 
 
+async def test_a_routine_or_a_plugin_never_puts_its_own_words_on_the_lock_screen():
+    routine = web_push.render(_message(
+        "agent_routine", {"routine": "Savings", "title": "You spent 900", "agent_id": "a", "run_id": "r"}, "en"))
+    assert (routine["title"], routine["url"]) == ("Savings: new report", "/agents/a?tab=routines&run=r")
+    plugin = web_push.render(_message(
+        "plugin:acme/wise:review", {"plugin_id": "acme/wise", "text": {"en": "900 due"}, "transaction_id": "t1"}, "en"))
+    assert (plugin["title"], plugin["url"]) == ("Securo", "/transactions?open=t1")
+    assert "900" not in str(routine) + str(plugin)
+
+
 async def test_every_kind_has_words_in_every_language():
     from typing import get_args
 
@@ -337,7 +347,8 @@ async def test_every_kind_has_words_in_every_language():
     for kind in get_args(NotificationKind):
         for locale in ("en", "pt-BR"):
             data = {"name": "N", "actor": "A", "group": "G", "count": 2, "date": "2026-11-30", "threshold": 80,
-                    "actual": "80", "budget": "100", "group_id": "g", "invoice_id": "i"}
+                    "actual": "80", "budget": "100", "group_id": "g", "invoice_id": "i",
+                    "routine": "R", "title": "Spent 900", "agent_id": "a", "run_id": "r", "closing_on": "2026-11-30"}
             assert web_push.render(_message(kind, data, locale))["title"] != "Securo", (kind, locale)
     assert web_push._TEXTS["en"].keys() == web_push._TEXTS["pt"].keys()
 

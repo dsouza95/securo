@@ -10,7 +10,7 @@ export function BudgetSpendingProgress({ percentage, budgetAmount, currency, cat
   currency: string
   categoryName: string
   showBudgetLabel?: boolean
-  /** Where a steady pace would be today, as a share of the budget (ADR 0055): drawn as a tick. */
+  /** Where a steady pace would be today, as a share of the budget (ADR 0116): drawn as a tick. */
   expectedPercentage?: number | null
 }) {
   const { t } = useTranslation()
