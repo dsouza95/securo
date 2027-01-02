@@ -19,13 +19,11 @@ WORKDIR /app
 # --locked fails the build if the lock is out of date with pyproject.toml, and
 # uv checks every download against the hashes recorded in the lock, so the
 # image only ever contains the exact audited versions. Extras (dev) are left
-# out. This layer is cached until pyproject.toml or uv.lock change; the cache
-# mount keeps downloads across builds even then. `RUN --mount` needs BuildKit
-# (the default in Docker Engine 23+ and Docker Desktop; Podman supports it too).
-RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-install-project
+# out. This layer is cached until pyproject.toml or uv.lock change. No
+# `RUN --mount=type=cache` here: Railway refuses one without an id tied to a
+# single service, and four services build from this file.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-cache
 
 # The runtime image: the environment and the code, no compiler, no uv.
 FROM python:3.14-slim
