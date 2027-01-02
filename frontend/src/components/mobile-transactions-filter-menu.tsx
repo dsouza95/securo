@@ -16,13 +16,14 @@ import {
   ListChecks,
   Store,
   Tag,
+  Undo2,
   Users,
   Wallet,
   X,
 } from 'lucide-react'
 import { INSTALLMENT_SCOPES, parseInstallmentScope, type InstallmentScope } from '@/lib/installment-scope'
-import { Button } from '@/components/ui/button'
 import { CategoryFilterContent } from '@/components/category-filter-content'
+import { TransactionsAmountRange } from '@/components/transactions-amount-range'
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
@@ -48,6 +49,7 @@ export type MobileFilterView =
   | 'flagged'
   | 'unpaid'
   | 'unread'
+  | 'reimbursement'
   | 'date'
   | 'amount'
 
@@ -84,14 +86,12 @@ interface MobileTransactionsFilterMenuProps {
   onlyUnread: boolean
   /** Offer the review-queue option at all; the calendar view passes false. */
   showUnread?: boolean
+  reimbursement: string
+  reimbursementOptions: { value: string; label: string }[]
   from: string
   to: string
   minAmount: string
   maxAmount: string
-  appliedMinAmount: string
-  appliedMaxAmount: string
-  setMinAmount: (value: string) => void
-  setMaxAmount: (value: string) => void
   summaries: Record<Exclude<MobileFilterView, 'root'>, string | null | undefined>
   datePresets: MobileDatePreset[]
   hasAnyFilter: boolean
@@ -108,9 +108,10 @@ interface MobileTransactionsFilterMenuProps {
   onUnpaidChange: (value: boolean) => void
   onFlagFilterChange: (value: FlagFilter) => void
   onOnlyUnreadChange: (value: boolean) => void
+  onReimbursementChange: (value: string) => void
   onDateRangeChange: (from: string, to: string) => void
   onAmountRangeChange: (min: string, max: string) => void
-  onApplyAmountRange: () => void
+  onApplyAmountRange: (min: string, max: string) => void
   onOpenCustomRange: () => void
   onClearAll: () => void
 }
@@ -444,86 +445,6 @@ function splitDateRange(value: string): [string, string] {
   return [from, to]
 }
 
-function MobileAmountField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <label className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-      {label}
-      <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        step="0.01"
-        placeholder="0.00"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 h-9 w-full rounded-md border border-border bg-card px-2 text-[13px] font-normal tracking-normal text-foreground outline-none focus:border-primary/60"
-      />
-    </label>
-  )
-}
-
-function MobileAmountView({
-  minAmount,
-  maxAmount,
-  setMinAmount,
-  setMaxAmount,
-  onReset,
-  onApply,
-}: {
-  minAmount: string
-  maxAmount: string
-  setMinAmount: (value: string) => void
-  setMaxAmount: (value: string) => void
-  onReset: () => void
-  onApply: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="p-2">
-      <div className="grid grid-cols-2 gap-2">
-        <MobileAmountField
-          label={t('transactions.filtersBar.amountMinLabel')}
-          value={minAmount}
-          onChange={setMinAmount}
-        />
-        <MobileAmountField
-          label={t('transactions.filtersBar.amountMaxLabel')}
-          value={maxAmount}
-          onChange={setMaxAmount}
-        />
-      </div>
-      <p className="mt-2 text-[10.5px] leading-snug text-muted-foreground/80">
-        {t('transactions.filtersBar.amountHint')}
-      </p>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onReset}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          {t('transactions.filtersBar.reset')}
-        </button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!minAmount && !maxAmount}
-          onClick={onApply}
-        >
-          {t('transactions.filtersBar.apply')}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
 function buildRootOptions(
   labels: Record<Exclude<MobileFilterView, 'root'>, string>,
   summaries: MobileTransactionsFilterMenuProps['summaries'],
@@ -542,6 +463,7 @@ function buildRootOptions(
     { view: 'ignored', icon: EyeClosed, label: labels.ignored, summary: summaries.ignored },
     { view: 'flagged', icon: Flag, label: labels.flagged, summary: summaries.flagged },
     { view: 'unpaid', icon: CircleDashed, label: labels.unpaid, summary: summaries.unpaid },
+    { view: 'reimbursement', icon: Undo2, label: labels.reimbursement, summary: summaries.reimbursement },
     { view: 'date', icon: CalendarIcon, label: labels.date, summary: summaries.date },
     { view: 'amount', icon: Coins, label: labels.amount, summary: summaries.amount },
   ]
@@ -572,6 +494,7 @@ function buildLabels(
     flagged: t('transactions.flagged'),
     unpaid: t('transactions.onlyUnpaid'),
     unread: t('transactions.unreadRows'),
+    reimbursement: t('transactions.reimbursementFilter'),
     date: t('transactions.filtersBar.date'),
     amount: t('transactions.filtersBar.amount'),
   }
@@ -637,30 +560,20 @@ function MobileFilterDetail({
     ]
     return <MobileSelectionView options={options} selectedValue={menu.onlyUnread ? 'unread' : 'all'} onChange={(value) => menu.onOnlyUnreadChange(value === 'unread')} />
   }
+  if (menu.view === 'reimbursement') {
+    return <MobileSelectionView options={menu.reimbursementOptions} selectedValue={menu.reimbursement} onChange={menu.onReimbursementChange} />
+  }
   if (menu.view === 'date') {
     return <MobileDateView from={menu.from} to={menu.to} presets={menu.datePresets} onChange={menu.onDateRangeChange} onOpenCustomRange={menu.onOpenCustomRange} />
   }
   if (menu.view === 'amount') {
-    return <MobileAmountView minAmount={menu.minAmount} maxAmount={menu.maxAmount} setMinAmount={menu.setMinAmount} setMaxAmount={menu.setMaxAmount} onReset={() => resetAmount(menu)} onApply={menu.onApplyAmountRange} />
+    return (
+      <div className="p-2">
+        <TransactionsAmountRange min={menu.minAmount} max={menu.maxAmount} onApply={menu.onApplyAmountRange} onReset={() => menu.onAmountRangeChange('', '')} />
+      </div>
+    )
   }
-  return <MobileFilterRoot options={buildRootOptions(labels, menu.summaries, menu.linkedCards.length > 0, menu.showUnread !== false)} hasAnyFilter={menu.hasAnyFilter} onSelect={(view) => openDetail(menu, view)} onClear={() => clearAll(menu)} />
-}
-
-function openDetail(
-  menu: MobileTransactionsFilterMenuProps,
-  view: Exclude<MobileFilterView, 'root'>,
-) {
-  if (view === 'amount') {
-    menu.setMinAmount(menu.appliedMinAmount)
-    menu.setMaxAmount(menu.appliedMaxAmount)
-  }
-  menu.setView(view)
-}
-
-function resetAmount(menu: MobileTransactionsFilterMenuProps) {
-  menu.setMinAmount('')
-  menu.setMaxAmount('')
-  menu.onAmountRangeChange('', '')
+  return <MobileFilterRoot options={buildRootOptions(labels, menu.summaries, menu.linkedCards.length > 0, menu.showUnread !== false)} hasAnyFilter={menu.hasAnyFilter} onSelect={menu.setView} onClear={() => clearAll(menu)} />
 }
 
 function clearAll(menu: MobileTransactionsFilterMenuProps) {

@@ -1,4 +1,4 @@
-/* Push notifications (ADR 0051). Imported by the generated service worker
+/* Push notifications (ADR 0116). Imported by the generated service worker
  * (vite.config.ts, workbox.importScripts), so it runs with the app closed.
  * The server writes the text: a title, a line and where a tap leads. */
 

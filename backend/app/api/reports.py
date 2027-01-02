@@ -10,13 +10,14 @@ from app.core.database import get_async_session
 from app.core.workspace_context import WorkspaceContext, current_workspace
 from app.core.feature_flags import feature_flag
 from app.schemas.report import (
+    CashFlowScenarioRequest,
     CategoryStatementResponse,
     PluginReportResponse,
     PluginReportRow,
     ReportDataRange,
     ReportResponse,
 )
-from app.services import category_statement_service, plugin_report_service, report_service
+from app.services import category_statement_service, financial_month, plugin_report_service, report_service
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -193,6 +194,28 @@ async def get_cash_flow(
     )
 
 
+@router.post("/cash-flow/scenario", response_model=ReportResponse)
+async def get_cash_flow_scenario(
+    body: CashFlowScenarioRequest,
+    ctx: WorkspaceContext = Depends(current_workspace),
+    session: AsyncSession = Depends(get_async_session),
+):
+    """The cash flow report with one projected payment moved to another date.
+
+    A POST that writes nothing: the amount and dates belong in a body, because
+    a query string is written to browser history, proxy logs and server access
+    logs. Same read permission as GET /cash-flow.
+    """
+    try:
+        return await report_service.get_cash_flow_report(
+            session, ctx.workspace.id, ctx.user_id, body.months, body.interval,
+            ctx.user.primary_currency, baseline=body.baseline,
+            account_ids=body.account_ids, timing_change=body.timing_change(),
+        )
+    except report_service.InvalidCashFlowTimingChange as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/category-statement", response_model=CategoryStatementResponse)
 async def get_category_statement(
     month: str | None = Query(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
@@ -259,6 +282,7 @@ async def plugin_view_response(
                 session, ctx.workspace.id, ctx.user_id, record, report, start_date, end_date, account_ids,
                 lang=(ctx.user.preferences or {}).get("language") or "en",
             )
+            drawn = await plugin_report_service.drawable(session, record, view, widgets=ctx.token_scopes is None)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         except plugin_report_service.CodeReportUnavailable as exc:
@@ -266,11 +290,15 @@ async def plugin_view_response(
         except plugin_report_service.CodeReportFailed as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from None
         return PluginReportResponse(
-            key=report.key, code=True, currency=view.currency or "USD", view=view.model_dump(exclude_none=True)
+            key=report.key, code=True, currency=view.currency or "USD", view=drawn
         )
     try:
+        # A dashboard widget sits beside cards of the financial month and names
+        # its months the same way; a report keeps the calendar (ADR 0105).
+        month_rule = financial_month.rule_for(ctx.workspace) if kind == "widgets" else None
         result = await plugin_report_service.run_report(
-            session, ctx.workspace.id, ctx.user_id, manifest, report, start_date, end_date, account_ids
+            session, ctx.workspace.id, ctx.user_id, manifest, report, start_date, end_date, account_ids,
+            month_rule=month_rule,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None

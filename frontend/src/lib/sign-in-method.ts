@@ -1,6 +1,6 @@
 /**
  * How this device last signed in, so the login screen can lead with a passkey
- * for someone who uses one (ADR 0053).
+ * for someone who uses one (ADR 0118).
  *
  * After a session ran out the screen asks for the passkey straight away; after
  * someone signed out on purpose it only puts the passkey first, so signing out

@@ -37,6 +37,15 @@ WRITE_GATES = {"current_writable_workspace"}
 ALLOWLIST: dict[tuple[str, str], str] = {
     # Not workspace-scoped: the actor is the user, on their own account.
     ("PATCH", "/api/users/me"): "the requester's own user record",
+    # Marks that the requester saw a conversation (a read receipt, ADR 0068):
+    # it changes nothing of the workspace, and only the owner's counts.
+    ("POST", "/api/agents/conversations/{conversation_id}/read"): "the requester's own read receipt",
+    # What an agent remembers about the requester (ADR 0071) is theirs, viewers
+    # included; the routes check the write hold, and require write access for
+    # what the agent knows in general, themselves.
+    ("POST", "/api/agents/memory"): "the requester's own memory entries; general ones checked in the route",
+    ("PATCH", "/api/agents/memory/{memory_id}"): "the requester's own memory entries; general ones checked in the route",
+    ("DELETE", "/api/agents/memory/{memory_id}"): "the requester's own memory entries; general ones checked in the route",
     # An address an administrator asked for, applied or declined by the person
     # whose account it is. Account-level like the one above, never a workspace.
     ("POST", "/api/users/me/email-change"): "the requester's own account address",
@@ -52,9 +61,10 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/passkeys/authenticate/verify"): "unauthenticated: this is how you log in",
     ("POST", "/passkeys/2fa/options"): "unauthenticated step of login",
     ("POST", "/passkeys/2fa/verify"): "unauthenticated step of login",
+    ("POST", "/api/auth/oidc/app-token"): "unauthenticated step of login: an app redeems its one-time code",
     ("POST", "/login"): "unauthenticated by definition",
     ("POST", "/logout"): "unauthenticated by definition",
-    ("POST", "/renew"): "the requester's own session, extended; sessions only (ADR 0052)",
+    ("POST", "/renew"): "the requester's own session, extended; sessions only (ADR 0117)",
     ("POST", "/register"): "unauthenticated by definition",
     ("POST", "/forgot-password"): "unauthenticated by definition",
     ("POST", "/reset-password"): "unauthenticated by definition",
@@ -67,13 +77,21 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("DELETE", "/api/admin/settings/{key}"): "superuser-gated instance administration",
     ("PATCH", "/api/admin/provider-settings/{provider}"): "superuser-gated instance administration",
     ("PUT", "/api/admin/email"): "superuser-gated instance administration",
+    ("PUT", "/api/admin/provider-settings/{provider}/workspaces/{workspace_id}"): "superuser-gated instance administration",
+    ("DELETE", "/api/admin/provider-settings/{provider}/workspaces/{workspace_id}"): "superuser-gated instance administration",
+    ("PATCH", "/api/admin/workspaces/{workspace_id}/status"): "superuser-gated instance administration",
     # Workspace administration: uses its own, stricter owner floor via
     # `require_membership(min_role="owner")` inside the handler. Converting
     # these to the write gate would *widen* access, since editors can write.
     ("POST", "/api/workspaces"): "creates the workspace there is no membership in yet",
     ("PATCH", "/api/workspaces/{workspace_id}"): "owner floor inside the handler",
     ("POST", "/api/workspaces/{workspace_id}/archive"): "owner floor inside the handler",
-    ("POST", "/api/workspaces/{workspace_id}/members"): "owner floor inside the handler",
+    ("POST", "/api/workspaces/{workspace_id}/invitations"): "owner floor inside the handler",
+    ("DELETE", "/api/workspaces/{workspace_id}/invitations/{invitation_id}"): "owner floor inside the handler",
+    # The invited person is not a member yet: the token names the workspace,
+    # and acceptance checks the address, the suspension and the member limit.
+    ("POST", "/api/invitations/accept"): "joins the workspace the token names; no membership yet",
+    ("POST", "/api/invitations/accept-new"): "creates the account the token was sent to; no session yet",
     ("PATCH", "/api/workspaces/{workspace_id}/members/{member_user_id}"): "owner floor inside the handler",
     ("DELETE", "/api/workspaces/{workspace_id}/members/{member_user_id}"): "owner floor inside the handler",
     # Deliberate: a POST that persists nothing. See the comment on the route.
@@ -83,7 +101,11 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/assets/import/preview"): "parses an upload and returns a preview; writes nothing",
     # And for a rule being written: the draft has to be a body, and the answer
     # is which existing transactions it would match. Reads rules' own scope.
+    ("POST", "/api/fiscal-documents/issuers/{key}/options"): "looks up what a code is called; writes nothing",
     ("POST", "/api/rules/preview"): "evaluates an unsaved rule against transactions; writes nothing",
+    # A read that is a POST so a payment's amount and dates stay out of the
+    # query string. Same read permission as GET /api/reports/cash-flow.
+    ("POST", "/api/reports/cash-flow/scenario"): "projects the cash flow with one payment moved; writes nothing",
     ("POST", "/api/backups/preview-upload"): "parses an uploaded archive and returns a preview; writes nothing",
     # A read that has to be a POST: the backup password belongs in a body,
     # not in a query string. Same read permission as GET /api/export/backup.
@@ -109,15 +131,52 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/access-tokens"): "the requester's own token, scopes capped by their role",
     ("DELETE", "/api/access-tokens/{token_id}"): "the requester's own token, or any as owner",
     ("POST", "/api/notifications/{notification_id}/read"): "per-user read state, any member",
-    ("PUT", "/api/notifications/preferences/{kind}/{channel}"): "the requester's own preference, any member",
+    ("PUT", "/api/notifications/preferences/{kind:path}/{channel}"): "the requester's own preference, any member",
     ("POST", "/api/notifications/read-all"): "per-user read state, any member",
-    ("PUT", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0051)",
-    ("DELETE", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0051)",
+    ("PUT", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0116)",
+    ("DELETE", "/api/notifications/push/subscription"): "the requester's own device, not a workspace's (ADR 0116)",
     # How a member arranged their own view of the workspace (dashboard
     # widgets, listed reports), keyed by their user id. Workspace data is
     # untouched, so a viewer may arrange their view too.
     ("PUT", "/api/ui/layouts/{surface}"): "the requester's own view of the workspace, no workspace data",
     ("DELETE", "/api/ui/layouts/{surface}"): "the requester's own view of the workspace, no workspace data",
+    # The operator of a managed instance, by OPERATOR_TOKEN and never by a
+    # user: the customer's administrator must not reach these (ADR 0049).
+    ("PUT", "/api/operator/quotas/{user_id}"): "operator-token-gated per-account limits, no user",
+    ("POST", "/api/operator/quotas/{user_id}/fit-check"): "operator-token-gated read of the account's counts",
+    ("PUT", "/api/operator/quotas/{user_id}/excess-date"): "operator-token-gated date an excess takes effect (ADR 0055)",
+    ("PUT", "/api/operator/modules/{user_id}"): "operator-token-gated per-account module list, no user",
+    ("POST", "/api/operator/accounts"): "operator-token-gated opening of a new account, no user (#1965)",
+    ("POST", "/api/operator/accounts/{user_id}/first-access-link"): "operator-token-gated resend of the first-access link (#1967)",
+    ("PUT", "/api/operator/quota-defaults"): "operator-token-gated default limits, no user",
+    ("DELETE", "/api/operator/quota-defaults"): "operator-token-gated default limits, no user",
+    ("PUT", "/api/operator/accounts/{user_id}/suspension"): "operator-token-gated suspension of an account (#1970)",
+    ("DELETE", "/api/operator/accounts/{user_id}/suspension"): "operator-token-gated lift of an account's suspension (#1970)",
+    ("PUT", "/api/operator/accounts/{user_id}/closing"): "operator-token-gated scheduling of an account's closing (#1974)",
+    ("DELETE", "/api/operator/accounts/{user_id}/closing"): "operator-token-gated undo of an account's closing (#1974)",
+    ("POST", "/api/operator/accounts/{user_id}/close"): "operator-token-gated closing of an account (#1974)",
+    # Pluggy's notification: no user and no session, checked by its HMAC
+    # signature over the raw body; it only queues a re-read of the item
+    # Pluggy names (#2210). Mounted when PLUGGY_WEBHOOK_SECRET is set, which
+    # the test process does.
+    ("POST", "/api/webhooks/pluggy"): "HMAC-signed provider webhook, no user session (#2210)",
+}
+
+# Gated by the operator's token instead of a user (ADR 0049).
+OPERATOR_ROUTES = {
+    ("PUT", "/api/operator/quotas/{user_id}"),
+    ("POST", "/api/operator/quotas/{user_id}/fit-check"),
+    ("PUT", "/api/operator/quotas/{user_id}/excess-date"),
+    ("PUT", "/api/operator/modules/{user_id}"),
+    ("POST", "/api/operator/accounts"),
+    ("POST", "/api/operator/accounts/{user_id}/first-access-link"),
+    ("PUT", "/api/operator/quota-defaults"),
+    ("DELETE", "/api/operator/quota-defaults"),
+    ("PUT", "/api/operator/accounts/{user_id}/suspension"),
+    ("DELETE", "/api/operator/accounts/{user_id}/suspension"),
+    ("PUT", "/api/operator/accounts/{user_id}/closing"),
+    ("DELETE", "/api/operator/accounts/{user_id}/closing"),
+    ("POST", "/api/operator/accounts/{user_id}/close"),
 }
 
 # These routes establish authentication (or end it), so requiring an existing
@@ -127,12 +186,15 @@ PUBLIC_ROUTES = {
         "/login", "/logout", "/register", "/forgot-password", "/reset-password",
         "/2fa/verify", "/passkeys/authenticate/options", "/passkeys/authenticate/verify",
         "/passkeys/2fa/options", "/passkeys/2fa/verify", "/api/setup/create-admin",
+        "/api/invitations/accept-new", "/api/webhooks/pluggy", "/api/auth/oidc/app-token",
     )
 }
 WORKSPACE_READ_ROUTES = {
     ("POST", path) for path in (
         "/api/transactions/import/preview", "/api/assets/import/preview",
         "/api/rules/preview", "/api/export/backup",
+        "/api/reports/cash-flow/scenario",
+        "/api/fiscal-documents/issuers/{key}/options",
     )
 }
 
@@ -196,7 +258,10 @@ def test_a_mutating_route_declares_a_permission_decision(method, path):
     if (method, path) in ALLOWLIST:
         assert ALLOWLIST[(method, path)].strip(), "an exemption needs a reason"
         assert not names & WRITE_GATES, "remove the redundant write-gate exemption"
-        if (method, path) in PUBLIC_ROUTES:
+        if (method, path) in OPERATOR_ROUTES:
+            assert "operator_only" in names, "operator routes require the operator token"
+            assert "current_user_dependency" not in names, "no user, not even a superuser, reaches these"
+        elif (method, path) in PUBLIC_ROUTES:
             assert "current_user_dependency" not in names, "login cannot require an existing user"
         else:
             assert "current_user_dependency" in names, "the exemption still requires authentication"

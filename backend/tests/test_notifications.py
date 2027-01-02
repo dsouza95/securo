@@ -1,6 +1,6 @@
 """Notifications inside the app (ADR 0041): what is told, to whom, once, and until when."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import ANY, AsyncMock, patch
 
@@ -372,6 +372,44 @@ async def test_levels_are_whole_percentages():
         Settings(budget_alert_levels="0,50")
 
 
+async def test_budget_alerts_follow_the_financial_month(
+    session: AsyncSession, test_user: User, test_workspace: Workspace, test_account: Account, test_categories
+):
+    test_workspace.financial_month_mode = "fixed_day"
+    test_workspace.financial_month_day = 21
+    currency = test_user.primary_currency
+    # On 30 December the month running is 21 Dec to 20 Jan, keyed January; the
+    # one before it, keyed December, has ended.
+    running, ended = test_categories[0], test_categories[1]
+    for category, month, spent_on in (
+        (running, date(2027, 1, 1), date(2026, 12, 25)),
+        (ended, date(2026, 12, 1), date(2026, 12, 5)),
+    ):
+        session.add(
+            Budget(
+                user_id=test_user.id, workspace_id=test_workspace.id, category_id=category.id,
+                amount=Decimal("100"), month=month, currency=currency,
+            )
+        )
+        session.add(
+            Transaction(
+                user_id=test_user.id, workspace_id=test_workspace.id, account_id=test_account.id,
+                category_id=category.id, description="Shop", amount=Decimal("89"), amount_primary=Decimal("89"),
+                currency=currency, date=spent_on, effective_date=spent_on, type="debit", source="manual",
+                status="posted",
+            )
+        )
+    await session.commit()
+
+    with patch("app.services.notification_service.app_today", return_value=date(2026, 12, 30)):
+        await _evaluate(session, test_workspace)
+
+    rows = await _open(session, "budget_threshold")
+    assert [([b["category_id"] for b in row.data["budgets"]], row.data["month"]) for row in rows] == [
+        ([str(running.id)], "2027-01-01")
+    ]
+
+
 async def test_evaluating_never_fetches_exchange_rates(
     session: AsyncSession, test_user: User, test_workspace: Workspace, test_categories
 ):
@@ -550,7 +588,7 @@ async def test_each_kind_of_workspace_gets_the_kinds_it_has_something_for():
     business = Workspace(id=uuid.uuid4(), name="B", kind="business")
     everywhere = {
         "connection_error", "budget_threshold", "recurring_failed", "flag_overdue", "reconciliation_pending",
-        "group_expense", "group_settlement", "backup_failed",
+        "group_expense", "group_settlement", "backup_failed", "agent_routine", "category_suggestions", "recurring_detected",
     }
     assert set(notification_service.kinds_for(personal, can_write=True)) == everywhere
     assert set(notification_service.kinds_for(business, can_write=True)) == everywhere | {"invoice_overdue"}
@@ -1232,6 +1270,7 @@ async def test_a_kind_turned_off_is_not_shown_and_back_on_shows_at_once(
     assert await preferences(owner) == {
         "connection_error": True, "budget_threshold": True, "recurring_failed": True, "flag_overdue": True,
         "reconciliation_pending": True, "group_expense": True, "group_settlement": True, "backup_failed": True,
+        "agent_routine": True, "category_suggestions": True, "recurring_detected": True,
     }
     # A viewer is offered what reaches a viewer, and may turn it off.
     for_viewers = {"budget_threshold": True, "group_expense": True, "group_settlement": True}

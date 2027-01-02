@@ -17,7 +17,7 @@ import copy
 import re
 from typing import Annotated, Any, ClassVar, Literal, cast
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_serializer, model_validator
 
 from app.core.access_token_scopes import ALL_SCOPES
 from app.models.workspace import WORKSPACE_KINDS, WorkspaceKind
@@ -34,11 +34,13 @@ COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
 NAME_MAX = 100
 #: Contributions applied as data: nothing of the plugin runs.
 DATA_KINDS = frozenset({"category_groups", "categories", "rules"})
-#: Contributions that run the plugin's code, in the plugin runner.
-CODE_KINDS = frozenset({"integrations"})
+#: Contributions that run the plugin's code, in the plugin runner (its integrations raise its notifications).
+CODE_KINDS = frozenset({"integrations", "notifications"})
 #: Contributions to the interface, drawn by Securo's own components (a code report computes its view in the runner).
 UI_KINDS = frozenset({"themes", "reports", "widgets"})
-ALL_KINDS = DATA_KINDS | CODE_KINDS | UI_KINDS
+#: Contributions the agents use: described, never run (ADR 0069).
+AGENT_KINDS = frozenset({"mcp_servers"})
+ALL_KINDS = DATA_KINDS | CODE_KINDS | UI_KINDS | AGENT_KINDS
 #: Design tokens a theme may color; the same list as the frontend's THEME_TOKENS.
 THEME_TOKENS = frozenset(
     {"background", "foreground", "card", "primary", "primary-foreground", "muted", "muted-foreground", "border"}
@@ -69,6 +71,8 @@ PATH_PATTERN = r"^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}$"
 #: A logo in the plugin's package: a PNG or WebP file.
 LOGO_PATH_PATTERN = r"^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}\.(png|webp)$"
 MAX_LOGOS = 50
+SCRIPT_PATH_PATTERN = r"^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}\.js$"
+MAX_SCRIPTS = 10
 
 #: Records an integration can return from `sync` for the core to write
 #: through the bank sync pipeline, under a bank connection of its own.
@@ -221,6 +225,16 @@ MAX_FILE_KB = 2048
 #: What a file field takes when the plugin doesn't say.
 DEFAULT_FILE_KB = 512
 
+#: A choice's value, as the plugin gets it: an id. The label is what people read.
+OPTION_VALUE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$"
+
+
+class FieldOption(_Model):
+    """One option of a choice field."""
+
+    value: str = Field(pattern=OPTION_VALUE_PATTERN)
+    label: Text
+
 
 class FormField(_Model):
     """One field of an integration's connection form.
@@ -228,6 +242,9 @@ class FormField(_Model):
     A `file` field takes a file the person picks (ADR 0035). The plugin gets it
     as `{"name": ..., "content": <base64>}`, in `context.secrets` when the field
     is secret and in `context.config` otherwise.
+
+    A `choice` field takes one of its `options`, picked from a dropdown
+    (ADR 0112). The plugin gets the option's value in `context.config`.
     """
 
     key: str = Field(pattern=KEY_PATTERN)
@@ -235,11 +252,15 @@ class FormField(_Model):
     secret: bool = False
     """Kept in the encrypted store and never shown again."""
     required: bool = True
-    type: Literal["text", "file"] = "text"
+    type: Literal["text", "file", "choice"] = "text"
     accept: list[Annotated[str, Field(pattern=FILE_EXTENSION_PATTERN)]] = Field(default=[], max_length=10)
     """For a file: the extensions it takes. None means any."""
     max_kb: int = Field(default=DEFAULT_FILE_KB, ge=1, le=MAX_FILE_KB)
     """For a file: the largest it takes, in KB."""
+    options: list[FieldOption] = Field(default=[], max_length=100)
+    """For a choice: what it offers, in the order shown."""
+    default: str | None = None
+    """For a choice: the value selected when the form opens."""
 
     @model_validator(mode="after")
     def _file_options_for_files(self) -> FormField:
@@ -247,6 +268,27 @@ class FormField(_Model):
         if self.type != "file" and (self.accept or self.max_kb != DEFAULT_FILE_KB):
             raise ValueError(f"field {self.key}: accept and max_kb are for a file field")
         return self
+
+    @model_validator(mode="after")
+    def _options_for_choices(self) -> FormField:
+        if self.type != "choice":
+            if self.options or self.default is not None:
+                raise ValueError(f"field {self.key}: options and default are for a choice field")
+            return self
+        if self.secret:
+            raise ValueError(f"field {self.key}: a choice can't be secret, its form shows the current one")
+        values = self.option_values
+        if not values:
+            raise ValueError(f"field {self.key}: a choice needs options")
+        if len(values) != len(set(values)):
+            raise ValueError(f"field {self.key}: option values must be unique")
+        if self.default is not None and self.default not in values:
+            raise ValueError(f"field {self.key}: its default must be one of its options")
+        return self
+
+    @property
+    def option_values(self) -> list[str]:
+        return [o.value for o in self.options]
 
 
 #: The longest a routine may ask to run. The runner's own limit (PLUGINS_CALL_TIMEOUT) still applies.
@@ -338,6 +380,91 @@ class Integration(_Model):
         after connecting.
         """
         return self.sync_minutes is not None or self.is_provider or not self.routines
+
+
+#: The most notifications a plugin may declare.
+MAX_NOTIFICATIONS = 20
+
+
+class Notification(_Model):
+    """A notification the plugin's integrations can raise (ADR 0098).
+
+    Declared so the person sees it before installing and can turn it off in
+    their notification preferences. A `sync` or `routine` raises it by
+    returning it in `notifications` (`app.plugins.notifications`).
+
+    `event`: told once, done once read; returning it again does nothing.
+    `condition`: holds while the call that raised it keeps returning it, and
+    is over once a later run of that call returns a list without it.
+    """
+
+    key: str = Field(pattern=KEY_PATTERN)
+    name: Name
+    description: Text | None = None
+    mode: Literal["event", "condition"]
+
+
+#: `{{field}}` in an MCP server's address or headers: one of its fields' values.
+PLACEHOLDER = re.compile(r"\{\{([a-z0-9][a-z0-9_-]{0,63})\}\}")
+HEADER_NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9-]{0,99}$"
+#: Headers Securo sets itself for the protocol, or that would change where a request goes.
+RESERVED_HEADERS = frozenset({
+    "host", "content-type", "content-length", "accept", "connection", "transfer-encoding",
+    "mcp-protocol-version", "mcp-method", "mcp-name", "mcp-session-id", "cookie",
+})
+
+
+class McpServer(_Model):
+    """An MCP server the workspace's agents may use (ADR 0069).
+
+    Nothing of the plugin runs: the manifest says where the server is
+    (`url`, on a host the plugin declares in `network`) and what to send it
+    (`headers`). `{{field}}` in either is replaced by what the person fills
+    in that field, kept encrypted. The server never gets Securo's tokens.
+    """
+
+    key: str = Field(pattern=KEY_PATTERN, max_length=40)
+    name: Text
+    description: Text | None = None
+    url: str = Field(max_length=2000)
+    headers: dict[Annotated[str, Field(pattern=HEADER_NAME_PATTERN)], Annotated[str, Field(max_length=500)]] = Field(
+        default={}, max_length=10
+    )
+    fields: list[FormField] = Field(default=[], max_length=10)
+
+    @property
+    def host(self) -> str:
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(PLACEHOLDER.sub("x", self.url))
+        return parts.netloc.lower()
+
+    @model_validator(mode="after")
+    def _well_formed(self) -> McpServer:
+        from urllib.parse import urlsplit
+
+        # Its key names it in tool calls (`<name>__<tool>`), split at the first "__".
+        if "__" in self.key or self.key.endswith("_"):
+            raise ValueError(f"mcp server {self.key}: the key can't contain '__' or end with '_'")
+        if not self.url.startswith("https://"):
+            raise ValueError(f"mcp server {self.key}: the url must use https")
+        netloc = urlsplit(self.url).netloc
+        if PLACEHOLDER.search(netloc) or "@" in netloc:
+            # The host is fixed by the manifest: a field can't move the server elsewhere.
+            raise ValueError(f"mcp server {self.key}: the host can't hold a field or credentials")
+        known = {f.key for f in self.fields}
+        for field in self.fields:
+            if field.type != "text":
+                raise ValueError(f"mcp server {self.key}: fields must be text")
+        used = set(PLACEHOLDER.findall(self.url))
+        for name, value in self.headers.items():
+            if name.lower() in RESERVED_HEADERS:
+                raise ValueError(f"mcp server {self.key}: Securo sets the {name} header itself")
+            used |= set(PLACEHOLDER.findall(value))
+        missing = used - known
+        if missing:
+            raise ValueError(f"mcp server {self.key}: unknown field {', '.join(sorted(missing))}")
+        return self
 
 
 class Runtime(_Model):
@@ -436,7 +563,8 @@ class Theme(_Model):
 ReportMeasure = Literal["expenses", "income", "net"]
 #: How a report splits that total.
 ReportGroup = Literal["category", "category_group", "payee", "account", "month"]
-#: How Securo draws it.
+#: How Securo draws it. `pie` is deprecated: it is drawn as ranked bars, as
+#: `bar` is when not by month, and stays valid only so no plugin breaks (ADR 0087).
 ReportChart = Literal["bar", "line", "area", "pie", "table"]
 #: Charts that read along time, so only for a report split by month.
 TIME_CHARTS = frozenset({"line", "area"})
@@ -447,8 +575,11 @@ REPORT_INPUTS: dict[str, str] = {
     "transactions": "transactions:read",
     "accounts": "accounts:read",
     "categories": "categories:read",
+    "goals": "goals:read",
+    "assets": "assets:read",
+    "asset_transactions": "assets:read",
 }
-ReportInput = Literal["transactions", "accounts", "categories"]
+ReportInput = Literal["transactions", "accounts", "categories", "goals", "assets", "asset_transactions"]
 
 
 class Report(_Model):
@@ -540,10 +671,14 @@ class Contributes(_Model):
     themes: list[Theme] = Field(default=[], max_length=50)
     reports: list[Report] = Field(default=[], max_length=20)
     widgets: list[Widget] = Field(default=[], max_length=20)
+    mcp_servers: list[McpServer] = Field(default=[], max_length=10)
+    notifications: list[Notification] = Field(default=[], max_length=MAX_NOTIFICATIONS)
 
     @model_validator(mode="after")
     def _well_formed(self) -> Contributes:
         if not (
+            self.mcp_servers
+            or
             self.category_groups
             or self.categories
             or self.rules
@@ -551,9 +686,15 @@ class Contributes(_Model):
             or self.themes
             or self.reports
             or self.widgets
+            or self.notifications
         ):
             raise ValueError("contributes nothing")
-        for kind in ("category_groups", "categories", "rules", "integrations", "themes", "reports", "widgets"):
+        if self.notifications and not self.integrations:
+            raise ValueError("notifications are raised by an integration's calls: add an integration")
+        for kind in (
+            "category_groups", "categories", "rules", "integrations", "themes", "reports", "widgets", "mcp_servers",
+            "notifications",
+        ):
             keys = [item.key for item in getattr(self, kind)]
             if len(keys) != len(set(keys)):
                 raise ValueError(f"{kind}: keys must be unique")
@@ -577,6 +718,26 @@ class Contributes(_Model):
         return self
 
 
+#: Libraries a widget's script can name. Securo ships them, and a major version keeps what it offers.
+SCRIPT_LIBRARIES = frozenset({"securo-ui@1"})
+
+
+class ViewScript(_Model):
+    """A script in the package that draws a view's `custom` block in the viewer's browser (ADR 0114)."""
+
+    path: str = Field(pattern=SCRIPT_PATH_PATTERN)
+    libraries: list[str] = Field(min_length=1, max_length=len(SCRIPT_LIBRARIES))
+
+    @model_validator(mode="after")
+    def _known(self) -> ViewScript:
+        if ".." in self.path.split("/"):
+            raise ValueError("a script must be a path inside the package")
+        unknown = set(self.libraries) - SCRIPT_LIBRARIES
+        if unknown:
+            raise ValueError(f"unknown library: {', '.join(sorted(unknown))}")
+        return self
+
+
 def _every_workspace_kind() -> list[WorkspaceKind]:
     return [cast(WorkspaceKind, kind) for kind in WORKSPACE_KINDS]
 
@@ -586,7 +747,8 @@ class Manifest(_Model):
     name: Text
     description: Text
     version: str = Field(pattern=VERSION_PATTERN, max_length=32)
-    repository: str = Field(pattern=REPOSITORY_PATTERN)
+    #: Where its code lives. The catalog refuses a plugin without one; a folder on the server may have none.
+    repository: str | None = Field(default=None, pattern=REPOSITORY_PATTERN)
     license: str = Field(min_length=2, max_length=64)
     min_securo_version: str = Field(pattern=VERSION_PATTERN)
     contributes: Contributes
@@ -601,17 +763,41 @@ class Manifest(_Model):
     logos: dict[
         Annotated[str, Field(pattern=KEY_PATTERN)], Annotated[str, Field(pattern=LOGO_PATH_PATTERN)]
     ] = Field(default={}, max_length=MAX_LOGOS)
+    #: Scripts for its views' `custom` blocks, by the key a block names.
+    view_scripts: dict[Annotated[str, Field(pattern=KEY_PATTERN)], ViewScript] = Field(
+        default={}, max_length=MAX_SCRIPTS
+    )
+
+    @model_serializer(mode="wrap")
+    def _without_empty_scripts(self, handler):
+        # An installed plugin's manifest is kept as written here, and a Securo from before widgets refuses this field.
+        # Going back to one then breaks only the workspaces that have a plugin with scripts.
+        data = handler(self)
+        if not data.get("view_scripts"):
+            data.pop("view_scripts", None)
+        return data
 
     @property
     def has_code(self) -> bool:
         return self.runtime is not None
 
+    @property
+    def reaches_out(self) -> bool:
+        """It talks to hosts outside Securo: code that runs, or MCP servers the agents call."""
+        return self.has_code or bool(self.contributes.mcp_servers)
+
     @model_validator(mode="after")
     def _code_is_declared(self) -> Manifest:
         if self.contributes.integrations and self.runtime is None:
             raise ValueError("integrations need a runtime")
-        if self.runtime is None and (self.network or self.api_scopes or self.logos):
-            raise ValueError("network, api_scopes and logos are only for plugins with a runtime")
+        if self.runtime is None and (self.api_scopes or self.logos):
+            raise ValueError("api_scopes and logos are only for plugins with a runtime")
+        if self.network and not self.reaches_out:
+            raise ValueError("network is only for plugins with a runtime or MCP servers")
+        declared = {h.host for h in self.network}
+        for server in self.contributes.mcp_servers:
+            if server.host not in declared:
+                raise ValueError(f"mcp server {server.key}: its host {server.host} must be declared in network")
         if any(".." in path.split("/") for path in self.logos.values()):
             raise ValueError("logos must be paths inside the package")
         code_reports = [r for r in [*self.contributes.reports, *self.contributes.widgets] if r.code]
@@ -619,6 +805,8 @@ class Manifest(_Model):
             raise ValueError("code reports and widgets need a runtime")
         if self.runtime is not None and not (self.contributes.integrations or code_reports):
             raise ValueError("a runtime needs something to run: add an integration, or a code report or widget")
+        if self.view_scripts and not code_reports:
+            raise ValueError("view_scripts draw what a code report or widget returns: add one")
         granted = {a.scope for a in self.api_scopes}
         for report in code_reports:
             for name in report.inputs:

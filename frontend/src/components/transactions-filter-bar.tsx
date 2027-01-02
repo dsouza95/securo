@@ -20,6 +20,7 @@ import {
   Search,
   Store,
   Tag,
+  Undo2,
   Users,
   Wallet,
   X,
@@ -48,6 +49,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FlagFilter } from '@/lib/transaction-flag'
 import { INSTALLMENT_SCOPES, type InstallmentScope } from '@/lib/installment-scope'
+import type { ReimbursementFilter } from '@/types'
 import { localDateString } from '@/lib/date-utils'
 import { formatDateRange } from '@/lib/date-range-format'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
@@ -56,6 +58,7 @@ import {
   MobileTransactionsFilterMenu,
   type MobileFilterView,
 } from '@/components/mobile-transactions-filter-menu'
+import { TransactionsAmountRange } from '@/components/transactions-amount-range'
 import type { Account, AccountCard, Category, CategoryGroup, Group, Payee } from '@/types'
 
 interface TransactionsFilterBarProps {
@@ -80,7 +83,7 @@ interface TransactionsFilterBarProps {
   onTypeChange: (value: string) => void
   filterStatus: string
   onStatusChange: (value: string) => void
-  /** The installments filter (ADR 0054). */
+  /** The installments filter (ADR 0119). */
   filterInstallments: InstallmentScope
   onInstallmentsChange: (value: InstallmentScope) => void
   /** Only the rows still waiting to be paid (issue #15). */
@@ -94,6 +97,8 @@ interface TransactionsFilterBarProps {
   onOnlyUnreadChange: (value: boolean) => void
   /** Offer the review-queue control at all; the calendar view passes false. */
   showUnreadFilter?: boolean
+  filterReimbursement: ReimbursementFilter | ''
+  onReimbursementChange: (value: ReimbursementFilter | '') => void
   filterFrom: string
   filterTo: string
   onDateRangeChange: (from: string, to: string) => void
@@ -149,6 +154,8 @@ export function TransactionsFilterBar({
   onlyUnread,
   onOnlyUnreadChange,
   showUnreadFilter = true,
+  filterReimbursement,
+  onReimbursementChange,
   filterFrom,
   filterTo,
   onDateRangeChange,
@@ -178,8 +185,6 @@ export function TransactionsFilterBar({
   const [draftFrom, setDraftFrom] = useState<string>(filterFrom)
   const [draftTo, setDraftTo] = useState<string>(filterTo)
   const [amountSubOpen, setAmountSubOpen] = useState(false)
-  const [draftMinAmount, setDraftMinAmount] = useState<string>(filterMinAmount)
-  const [draftMaxAmount, setDraftMaxAmount] = useState<string>(filterMaxAmount)
   const [mobileFilterView, setMobileFilterView] = useState<MobileFilterView>('root')
   const searchRef = useRef<HTMLInputElement>(null)
   const sortedAccounts = useMemo(() => sortAccountsByDisplayName(accounts), [accounts])
@@ -277,6 +282,7 @@ export function TransactionsFilterBar({
     hideIgnored ||
     !!filterFlag ||
     (showUnreadFilter && onlyUnread) ||
+    !!filterReimbursement ||
     !!filterFrom ||
     !!filterTo ||
     !!filterMinAmount ||
@@ -300,6 +306,17 @@ export function TransactionsFilterBar({
   ]
   const flagLabel = filterFlag
     ? flagOptions.find((opt) => opt.value === filterFlag)?.label ?? ''
+    : ''
+
+  const reimbursementOptions: { value: ReimbursementFilter | ''; label: string }[] = [
+    { value: '', label: t('transactions.all') },
+    { value: 'linked', label: t('transactions.reimbursementLinked') },
+    { value: 'anchor', label: t('transactions.reimbursementAnchor') },
+    { value: 'counterpart', label: t('transactions.reimbursementCounterpart') },
+    { value: 'unlinked', label: t('transactions.reimbursementUnlinked') },
+  ]
+  const reimbursementLabel = filterReimbursement
+    ? reimbursementOptions.find((opt) => opt.value === filterReimbursement)?.label ?? ''
     : ''
 
   const statusLabel =
@@ -335,29 +352,10 @@ export function TransactionsFilterBar({
     return `≤ ${fmt(filterMaxAmount)}`
   }, [filterMinAmount, filterMaxAmount, locale])
 
-  const applyAmountRange = () => {
-    const normalize = (raw: string) => raw.trim().replace(',', '.')
-    const min = normalize(draftMinAmount)
-    const max = normalize(draftMaxAmount)
-    const minOk = min === '' || (Number.isFinite(Number(min)) && Number(min) >= 0)
-    const maxOk = max === '' || (Number.isFinite(Number(max)) && Number(max) >= 0)
-    if (!minOk || !maxOk) return
-    // Swap if user inverted the range so the filter still makes sense.
-    if (min && max && Number(min) > Number(max)) {
-      onAmountRangeChange(max, min)
-    } else {
-      onAmountRangeChange(min, max)
-    }
+  const applyAmountRange = (min: string, max: string) => {
+    onAmountRangeChange(min, max)
     setAmountSubOpen(false)
     setMenuOpen(false)
-  }
-
-  const handleAmountSubOpenChange = (open: boolean) => {
-    if (open) {
-      setDraftMinAmount(filterMinAmount)
-      setDraftMaxAmount(filterMaxAmount)
-    }
-    setAmountSubOpen(open)
   }
 
   const datePresets = useMemo(() => {
@@ -513,12 +511,8 @@ export function TransactionsFilterBar({
                 type={filterType}
                 from={filterFrom}
                 to={filterTo}
-                minAmount={draftMinAmount}
-                maxAmount={draftMaxAmount}
-                appliedMinAmount={filterMinAmount}
-                appliedMaxAmount={filterMaxAmount}
-                setMinAmount={setDraftMinAmount}
-                setMaxAmount={setDraftMaxAmount}
+                minAmount={filterMinAmount}
+                maxAmount={filterMaxAmount}
                 summaries={{
                   account: accountSummary,
                   card: linkedCardSummary,
@@ -532,6 +526,7 @@ export function TransactionsFilterBar({
                   flagged: flagLabel || undefined,
                   unpaid: filterUnpaid ? t('transactions.onlyUnpaid') : undefined,
                   unread: onlyUnread ? t('transactions.onlyUnreadShort') : undefined,
+                  reimbursement: reimbursementLabel || undefined,
                   date: dateLabel,
                   amount: amountLabel,
                 }}
@@ -558,6 +553,9 @@ export function TransactionsFilterBar({
                 onlyUnread={onlyUnread}
                 onOnlyUnreadChange={onOnlyUnreadChange}
                 showUnread={showUnreadFilter}
+                reimbursement={filterReimbursement}
+                reimbursementOptions={reimbursementOptions}
+                onReimbursementChange={onReimbursementChange as (value: string) => void}
                 onDateRangeChange={onDateRangeChange}
                 onAmountRangeChange={onAmountRangeChange}
                 onApplyAmountRange={applyAmountRange}
@@ -982,7 +980,7 @@ export function TransactionsFilterBar({
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
 
-                {/* Installments (ADR 0054): every row, without them, or only them */}
+                {/* Installments (ADR 0119): every row, without them, or only them */}
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className="gap-2 text-[13px]">
                     <Layers size={14} className="text-muted-foreground" />
@@ -1047,6 +1045,44 @@ export function TransactionsFilterBar({
                   <span className="flex-1">{t('transactions.hideIgnored')}</span>
                   {hideIgnored && <Check size={13} className="text-primary" />}
                 </DropdownMenuItem>
+
+                {/* Reimbursement links: either side, the original payment, or the payback */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+                    <Undo2 size={14} className="text-muted-foreground" />
+                    <span className="flex-1">{t('transactions.reimbursementFilter')}</span>
+                    {reimbursementLabel && (
+                      <span className="max-w-[90px] truncate text-[11px] text-muted-foreground">
+                        {reimbursementLabel}
+                      </span>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent
+                      sideOffset={8}
+                      className="w-[220px] p-1"
+                    >
+                      {reimbursementOptions.map((opt) => (
+                        <DropdownMenuItem
+                          key={opt.value || 'all'}
+                          onSelect={() => onReimbursementChange(opt.value)}
+                          className={cn(
+                            'gap-2 rounded-sm px-2 py-1.5 text-[13px]',
+                            filterReimbursement === opt.value && 'bg-primary/5',
+                          )}
+                        >
+                          <span className="size-2.5 shrink-0" />
+                          <span className="min-w-0 flex-1 truncate text-start">
+                            {opt.label}
+                          </span>
+                          {filterReimbursement === opt.value && (
+                            <Check size={13} className="text-primary" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
 
                 {/* Flagged rows, optionally by reminder date */}
                 <DropdownMenuSub>
@@ -1177,7 +1213,7 @@ export function TransactionsFilterBar({
                 {/* Amount range submenu — exact match by setting min=max */}
                 <DropdownMenuSub
                   open={amountSubOpen}
-                  onOpenChange={handleAmountSubOpenChange}
+                  onOpenChange={setAmountSubOpen}
                 >
                   <DropdownMenuSubTrigger className="gap-2 text-[13px]">
                     <Coins size={14} className="text-muted-foreground" />
@@ -1195,76 +1231,12 @@ export function TransactionsFilterBar({
                       sideOffset={8}
                       className="w-[260px] p-2"
                     >
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1">
-                          <label className="block px-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-                            {t('transactions.filtersBar.amountMinLabel')}
-                          </label>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            step="0.01"
-                            placeholder="0.00"
-                            value={draftMinAmount}
-                            onChange={(e) => setDraftMinAmount(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                applyAmountRange()
-                              }
-                            }}
-                            className="h-8 w-full rounded-md border border-border bg-card px-2 text-[13px] outline-none focus:border-primary/60 focus:ring-[2px] focus:ring-primary/15"
-                          />
-                        </div>
-                        <div className="flex-1">
-                          <label className="block px-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
-                            {t('transactions.filtersBar.amountMaxLabel')}
-                          </label>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            step="0.01"
-                            placeholder="0.00"
-                            value={draftMaxAmount}
-                            onChange={(e) => setDraftMaxAmount(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                applyAmountRange()
-                              }
-                            }}
-                            className="h-8 w-full rounded-md border border-border bg-card px-2 text-[13px] outline-none focus:border-primary/60 focus:ring-[2px] focus:ring-primary/15"
-                          />
-                        </div>
-                      </div>
-                      <p className="mt-2 text-[10.5px] leading-snug text-muted-foreground/80">
-                        {t('transactions.filtersBar.amountHint')}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDraftMinAmount('')
-                            setDraftMaxAmount('')
-                            onAmountRangeChange('', '')
-                            setAmountSubOpen(false)
-                            setMenuOpen(false)
-                          }}
-                          className="text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {t('transactions.filtersBar.reset')}
-                        </button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!draftMinAmount && !draftMaxAmount}
-                          onClick={applyAmountRange}
-                        >
-                          {t('transactions.filtersBar.apply')}
-                        </Button>
-                      </div>
+                      <TransactionsAmountRange
+                        min={filterMinAmount}
+                        max={filterMaxAmount}
+                        onApply={applyAmountRange}
+                        onReset={() => applyAmountRange('', '')}
+                      />
                     </DropdownMenuSubContent>
                   </DropdownMenuPortal>
                 </DropdownMenuSub>
@@ -1303,6 +1275,7 @@ export function TransactionsFilterBar({
           hideIgnored ||
           !!flagLabel ||
           (showUnreadFilter && onlyUnread) ||
+          !!reimbursementLabel ||
           !!dateLabel ||
           !!amountLabel) && (
           <div className="flex flex-wrap items-center gap-1 border-t border-border/60 px-2 py-1.5">
@@ -1426,6 +1399,14 @@ export function TransactionsFilterBar({
                 label={t('transactions.unreadRows')}
                 value={t('transactions.onlyUnreadShort')}
                 onRemove={() => onOnlyUnreadChange(false)}
+              />
+            )}
+            {reimbursementLabel && (
+              <FilterChip
+                icon={<Undo2 size={12} />}
+                label={t('transactions.reimbursementFilter')}
+                value={reimbursementLabel}
+                onRemove={() => onReimbursementChange('')}
               />
             )}
             {dateLabel && (

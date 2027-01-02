@@ -7,7 +7,8 @@ billed in, and what is still to come, can be read straight from the ledger.
 
 Months follow the same attribution as every other report (`reporting_date_col`:
 the card bill in accrual mode, the transaction date in cash mode), so the
-widget's month total agrees with the rest of the dashboard.
+widget's month total agrees with the rest of the dashboard. A month is the
+workspace's financial month (ADR 0105), the calendar's unless it set a rule.
 
 Synced installments carry no series id (only the manual series endpoint sets
 `installment_series_id`), so a purchase is recognised by its account, purchase
@@ -30,20 +31,13 @@ from app.core.config import get_settings
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.dashboard import InstallmentMonthTotal, InstallmentPlan, InstallmentsSummary
+from app.services import financial_month
 from app.services._query_filters import counts_as_user_pnl_row, reporting_date_col
 from app.services.admin_service import get_credit_card_accounting_mode
 from app.services.viewer_currency import viewer_currency
 
 # "PARC 03/10", " 3/10", "(03/10)" at the end of a description.
 _COUNTER = re.compile(r"[\s(]*(?:PARC(?:ELA)?\.?\s*)?\d{1,2}\s*/\s*\d{1,2}\)?\s*$", re.IGNORECASE)
-
-
-def _month_start(value: date) -> date:
-    return value.replace(day=1)
-
-
-def _month_key(value: date) -> str:
-    return value.strftime("%Y-%m")
 
 
 def clean_description(description: str) -> str:
@@ -87,8 +81,9 @@ async def get_installments_summary(
     month: Optional[date] = None,
     account_ids: Optional[list[uuid.UUID]] = None,
 ) -> InstallmentsSummary:
-    month_start = _month_start(month or app_today())
-    month_key = _month_key(month_start)
+    rule = await financial_month.load_rule(session, workspace_id)
+    span = financial_month.resolve(rule, month, app_today())
+    month_start, month_key = span.start, span.key
 
     user = await session.get(User, user_id)
     primary_currency = user.primary_currency if user else get_settings().default_currency
@@ -119,7 +114,7 @@ async def get_installments_summary(
 
     for tx, row_date, row_amount in (await session.execute(stmt)).all():
         value = Decimal(row_amount or 0)
-        key = _month_key(row_date)
+        key = financial_month.month_of(rule, row_date).key
         plan = plans.get(_plan_key(tx))
         if plan is None:
             plan = plans[_plan_key(tx)] = _Plan(

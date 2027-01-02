@@ -86,7 +86,7 @@ class BudgetRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-#: Where a budget stands (ADR 0055): already over it; not yet, but what is
+#: Where a budget stands (ADR 0120): already over it; not yet, but what is
 #: known to come this month takes it over; spending faster than a steady pace
 #: through the month; or none of those.
 BudgetPace = Literal["over", "will_exceed", "ahead", "on_track"]
@@ -100,13 +100,15 @@ class BudgetVsActual(BaseModel):
     group_id: Optional[uuid.UUID] = None
     group_name: Optional[str] = None
     budget_amount: Optional[Decimal] = None
+    # A positive limit can also round to zero in the viewer's currency.
+    budget_cleared: bool = Field(default=False, exclude=True)
     actual_amount: Decimal
     projected_amount: Decimal = Decimal("0")
     prev_month_amount: Decimal = Decimal("0")
     projected_prev_month_amount: Decimal = Decimal("0")
     percentage_used: Optional[float] = None
     is_recurring: bool = False
-    # Pace (ADR 0055): what was spent up to today, posted or pending; how much
+    # Pace (ADR 0120): what was spent up to today, posted or pending; how much
     # of the budget a steady pace would have used by today; and the verdict.
     spent_to_date: Decimal = Decimal("0")
     expected_to_date: Optional[Decimal] = None

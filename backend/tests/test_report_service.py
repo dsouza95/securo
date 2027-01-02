@@ -32,7 +32,7 @@ from app.api.reports import (
     _reject_unsupported_fiscal_year_report,
     _resolve_custom_range,
 )
-from app.core.app_clock import today_in, use_resolved_timezone
+from app.core.app_clock import app_today, today_in, use_resolved_timezone
 from app.services.report_service import (
     _add_months,
     _date_points,
@@ -40,6 +40,7 @@ from app.services.report_service import (
     _net_worth_at,
     _report_start_date,
     get_cash_flow_report,
+    get_income_expenses_report,
     get_net_worth_report,
 )
 from app.models.recurring_transaction import RecurringTransaction
@@ -147,8 +148,25 @@ def test_date_points_yearly():
     start = date(2023, 1, 1)
     end = date(2025, 6, 15)
     points = _date_points(start, end, "yearly")
-    assert points[0] == start
-    assert points[-1] == end
+    assert points == [date(2023, 12, 31), date(2024, 12, 31), end]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        # A leap day has no counterpart in the next year.
+        (date(2024, 2, 29), date(2026, 12, 29),
+         [date(2024, 12, 31), date(2025, 12, 31), date(2026, 12, 29)]),
+        # Fourteen months that touch three calendar years.
+        (date(2024, 11, 15), date(2026, 1, 10),
+         [date(2024, 12, 31), date(2025, 12, 31), date(2026, 1, 10)]),
+        (date(2025, 3, 1), date(2025, 12, 31), [date(2025, 12, 31)]),
+        (date(2025, 3, 1), date(2025, 3, 1), [date(2025, 3, 1)]),
+        (date(2025, 3, 2), date(2025, 3, 1), []),
+    ],
+)
+def test_date_points_yearly_snapshots_at_year_end(start, end, expected):
+    assert _date_points(start, end, "yearly") == expected
 
 
 def test_date_points_empty_range():
@@ -413,6 +431,70 @@ async def test_net_worth_report_custom_range_pins_window(
                 for point in _date_points(start, end, interval)]
     assert [point.date for point in report.trend] == expected
     assert report.trend[-1].date == _format_date_label(end, interval)
+
+
+async def _four_deposits(session: AsyncSession, user_id) -> None:
+    account = await _create_manual_account(session, user_id, "Yearly savings")
+    for amount, day in [
+        (1000, date(2023, 11, 10)),
+        (4000, date(2024, 3, 10)),
+        (5000, date(2024, 12, 15)),
+        (10000, date(2025, 2, 10)),
+    ]:
+        await _create_transaction(session, user_id, account.id, amount, "credit", day)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "start", [date(2023, 1, 1), date(2023, 11, 20), date(2023, 12, 1), date(2024, 1, 1), date(2024, 2, 29)]
+)
+async def test_net_worth_yearly_matches_december_of_the_monthly_view(
+    session: AsyncSession, test_user, test_workspace, start
+):
+    """A past year shows its December 31 balance, wherever the period starts."""
+    await _four_deposits(session, test_user.id)
+    end = date(2025, 11, 29)
+
+    async def values(interval: str) -> dict[str, float]:
+        report = await get_net_worth_report(
+            session, test_workspace.id, test_user.id, interval=interval,
+            start_date=start, end_date=end,
+        )
+        return {point.date: point.value for point in report.trend}
+
+    yearly = await values("yearly")
+    monthly = await values("monthly")
+
+    expected = {"2023": 1000.0, "2024": 10000.0, "2025": 20000.0}
+    assert yearly == {y: v for y, v in expected.items() if int(y) >= start.year}
+    for year in yearly:
+        assert yearly[year] == monthly.get(f"{year}-12", monthly["2025-11"])
+
+
+@pytest.mark.asyncio
+async def test_income_expenses_yearly_keeps_every_year_of_the_period(
+    session: AsyncSession, test_user, test_workspace
+):
+    await _four_deposits(session, test_user.id)
+    report = await get_income_expenses_report(
+        session, test_workspace.id, test_user.id, interval="yearly",
+        start_date=date(2023, 11, 1), end_date=date(2025, 1, 10),
+    )
+    assert [(p.date, p.breakdowns["income"]) for p in report.trend] == [
+        ("2023", 1000.0), ("2024", 9000.0), ("2025", 0.0),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["net-worth", "income-expenses"])
+async def test_yearly_reports_accept_a_period_starting_on_leap_day(client, auth_headers, path):
+    response = await client.get(
+        f"/api/reports/{path}",
+        params={"start_date": "2024-02-29", "end_date": "2025-11-29", "interval": "yearly"},
+        headers=auth_headers,
+    )
+    assert response.status_code == 200
+    assert [point["date"] for point in response.json()["trend"]] == ["2024", "2025"]
 
 
 # ---------------------------------------------------------------------------
@@ -2419,6 +2501,106 @@ async def test_cash_flow_api_trend_point_shape(client, auth_headers, test_transa
         assert "date" in p
 
 
+@pytest.mark.parametrize(("amount", "expected_date", "expected_low"), [
+    ("1000.25", 10, "-500.25"),
+    ("-1500.25", 3, "-1000.25"),
+])
+@pytest.mark.asyncio
+async def test_cash_flow_timing_scenario_compares_the_same_daily_forecast(
+    client, auth_headers, session, test_user, amount, expected_date, expected_low,
+):
+    today = app_today()
+    month = _next_first_of_month(today)
+    income_date, bill_date, later_date = (month.replace(day=day) for day in (5, 10, 15))
+    account = await _make_manual_account(session, test_user.id, "Synthetic timing")
+    await _add_txn(
+        session, test_user.id, account.id, 500, "credit", today, source="opening_balance",
+    )
+    await _make_recurring(
+        session, test_user.id, account.id,
+        amount=1000.25, txn_type="credit", day_of_month=5,
+        next_occurrence=income_date, end_date=income_date,
+    )
+    await _make_recurring(
+        session, test_user.id, account.id,
+        amount=1000.25, txn_type="debit", day_of_month=10,
+        next_occurrence=bill_date, end_date=bill_date,
+    )
+    # An earlier bill moves only the requested amount, regardless of a second
+    # bill scheduled on the same original date.
+    if amount.startswith("-"):
+        await _make_recurring(
+            session, test_user.id, account.id,
+            amount=500.0, txn_type="debit", day_of_month=10,
+            next_occurrence=bill_date, end_date=bill_date,
+        )
+    params = {"months": 1, "interval": "monthly", "account_ids": [str(account.id)]}
+    unchanged = (await client.get(
+        "/api/reports/cash-flow", params=params, headers=auth_headers,
+    )).json()
+    path = "/api/reports/cash-flow/scenario"
+    body = {
+        **params,
+        "amount": amount,
+        "from_date": (bill_date if amount.startswith("-") else income_date).isoformat(),
+        "to_date": (month.replace(day=3) if amount.startswith("-") else later_date).isoformat(),
+    }
+    response = await client.post(path, json=body, headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["meta"]["scenario"] == {
+        "runway_date": month.replace(day=expected_date).isoformat(),
+        "lowest_balance_date": month.replace(day=expected_date).isoformat(),
+        "lowest_balance": expected_low,
+    }
+    data["meta"]["scenario"] = None
+    assert data == unchanged
+
+    body["amount"] = "-1500.26" if amount.startswith("-") else "1000.26"
+    rejected = await client.post(path, json=body, headers=auth_headers)
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "cash_flow_scenario_exceeds_scheduled_amount"
+    body["from_date"] = today.isoformat()
+    rejected = await client.post(path, json=body, headers=auth_headers)
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "cash_flow_scenario_dates_outside_forecast"
+
+
+@pytest.mark.asyncio
+async def test_cash_flow_scenario_keeps_the_payment_out_of_the_query_string(
+    client, auth_headers, viewer_auth_headers,
+):
+    """The scenario is a body, never query parameters, so access logs that
+    record the request line do not carry the amount or dates."""
+    today = app_today()
+    body = {
+        "months": 1, "interval": "daily",
+        "from_date": (today + timedelta(days=2)).isoformat(),
+        "to_date": (today + timedelta(days=4)).isoformat(),
+        "amount": "12.34",
+    }
+    response = await client.post(
+        "/api/reports/cash-flow/scenario", json=body, headers=viewer_auth_headers,
+    )
+    # A viewer may read the forecast; nothing is scheduled to move here.
+    assert response.status_code == 422
+    assert response.json()["detail"] == "cash_flow_scenario_exceeds_scheduled_amount"
+    assert "12.34" not in str(response.request.url)
+    # The GET report no longer takes scenario parameters.
+    ignored = await client.get(
+        "/api/reports/cash-flow",
+        params={"months": 1, "scenario_amount": "12.34"},
+        headers=auth_headers,
+    )
+    assert ignored.status_code == 200
+    assert ignored.json()["meta"]["scenario"] is None
+    too_precise = await client.post(
+        "/api/reports/cash-flow/scenario", json={**body, "amount": "1.001"},
+        headers=auth_headers,
+    )
+    assert too_precise.status_code == 422
+
+
 # ---------------------------------------------------------------------------
 # Cash flow — credit card accounting mode (cash vs accrual)
 # ---------------------------------------------------------------------------
@@ -3089,34 +3271,54 @@ async def test_cash_flow_multiple_recurrings_same_day(
 
 
 @pytest.mark.asyncio
-async def test_cash_flow_yearly_recurring(session: AsyncSession, test_user, test_workspace: User):
+@pytest.mark.parametrize(
+    "frozen_today",
+    [
+        date(2026, 12, 1),   # 1st of a 31-day month: today + 30 days is still this month
+        date(2026, 1, 28),
+        date(2026, 1, 29),
+        date(2026, 1, 30),
+        date(2026, 1, 31),   # next month is February
+        date(2026, 2, 28),
+        date(2028, 2, 29),   # leap day
+        date(2026, 4, 30),
+        date(2026, 12, 31),  # next month is in the next year
+    ],
+)
+async def test_cash_flow_yearly_recurring(
+    session: AsyncSession, test_user, test_workspace: User, frozen_today: date,
+):
     """Yearly recurring (e.g., annual car insurance): expansion in a 12-month
     window should yield exactly one occurrence."""
-    account = await _make_manual_account(session, test_user.id, "CF Yearly")
-    await _add_txn(
-        session, test_user.id, account.id, 5000, "credit",
-        date.today(), source="opening_balance",
-    )
-    today = date.today()
-    # Mid next month: inside both windows, while the next year's occurrence
-    # falls past the 12-month window, which ends with the month 12 months
-    # ahead. `today + 30 days` stayed in the current month on the 1st of a
-    # 31-day month, and next year's then counted too.
-    nxt = _next_first_of_month(today) + timedelta(days=14)
-    await _make_recurring(
-        session, test_user.id, account.id,
-        amount=1200, txn_type="debit", frequency="yearly",
-        day_of_month=nxt.day, next_occurrence=nxt,
-    )
+    # The forward window runs from today to the last day of the month
+    # ``months`` ahead, so a date in today's own month would come round again
+    # inside a 12-month window. The 15th of next month comes once whatever
+    # day today is.
+    today = frozen_today
+    nxt = _next_first_of_month(today).replace(day=15)
+    with (
+        patch("app.services.report_service.app_today", return_value=today),
+        patch("app.services.dashboard_service.app_today", return_value=today),
+    ):
+        account = await _make_manual_account(session, test_user.id, "CF Yearly")
+        await _add_txn(
+            session, test_user.id, account.id, 5000, "credit",
+            today, source="opening_balance",
+        )
+        await _make_recurring(
+            session, test_user.id, account.id,
+            amount=1200, txn_type="debit", frequency="yearly",
+            day_of_month=nxt.day, start_date=today, next_occurrence=nxt,
+        )
 
-    rep_12 = await get_cash_flow_report(session, test_workspace.id, test_user.id, months=12, interval="daily")
-    proj_exp_12 = next(b for b in rep_12.summary.breakdowns if b.key == "projectedExpenses")
-    assert proj_exp_12.value == 1200.0  # exactly one occurrence in 12 months
+        rep_12 = await get_cash_flow_report(session, test_workspace.id, test_user.id, months=12, interval="daily")
+        proj_exp_12 = next(b for b in rep_12.summary.breakdowns if b.key == "projectedExpenses")
+        assert proj_exp_12.value == 1200.0  # exactly one occurrence in 12 months
 
-    # In a 1-month window: also 1 (since nxt is +30 days)
-    rep_1 = await get_cash_flow_report(session, test_workspace.id, test_user.id, months=2, interval="daily")
-    proj_exp_1 = next(b for b in rep_1.summary.breakdowns if b.key == "projectedExpenses")
-    assert proj_exp_1.value == 1200.0
+        # A 2-month window also catches it once (it falls next month)
+        rep_2 = await get_cash_flow_report(session, test_workspace.id, test_user.id, months=2, interval="daily")
+        proj_exp_2 = next(b for b in rep_2.summary.breakdowns if b.key == "projectedExpenses")
+        assert proj_exp_2.value == 1200.0
 
 
 @pytest.mark.asyncio

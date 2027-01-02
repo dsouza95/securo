@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { CalendarClock, CalendarRange, ChartArea, ChartColumnBig, ChartPie, ChartSpline, Sigma, CreditCard, FileClock, Flag, Gauge, HandCoins, Hourglass, Layers, LayoutList, Network, PiggyBank, Receipt, Repeat, Scale, Sparkles, Table2, Tags, Target, TrendingUp, Wallet } from 'lucide-react'
+import { CalendarClock, CalendarRange, ChartBarDecreasing, ChartColumnBig, ChartSpline, CreditCard, FileClock, Flag, Gauge, HandCoins, Hourglass, Layers, LayoutList, Network, PiggyBank, Receipt, Repeat, Scale, Sparkles, Table2, Tags, Target, TrendingUp, Wallet } from 'lucide-react'
 
 import type { ModuleId } from '@/lib/modules'
 import type { InstalledPlugin, LocalizedText, PluginReportDefinition, PluginWidgetDefinition } from '@/types'
@@ -18,7 +18,8 @@ export interface LibraryEntry {
   /** i18n keys for the name and a one-line description. */
   titleKey: string
   descriptionKey: string
-  icon: LucideIcon
+  /** For Securo's own items; a plugin's shows its plugin's logo. */
+  icon?: LucideIcon
   /** A plugin's item: its own name and description, in the languages it gave, and whose it is. */
   plugin?: { id: string; name: LocalizedText; title: LocalizedText; description?: LocalizedText | null }
 }
@@ -27,14 +28,6 @@ export interface LibraryEntry {
 export interface PluginReportEntry extends LibraryEntry {
   plugin: NonNullable<LibraryEntry['plugin']>
   report: PluginReportDefinition
-}
-
-const CHART_ICONS: Record<PluginReportDefinition['chart'], LucideIcon> = {
-  bar: ChartColumnBig,
-  line: ChartSpline,
-  area: ChartArea,
-  pie: ChartPie,
-  table: Table2,
 }
 
 /** A plugin item's library id: it can't collide with Securo's own, nor another plugin's. */
@@ -53,7 +46,6 @@ export function pluginReportEntries(plugins: InstalledPlugin[]): PluginReportEnt
       id: pluginItemId(plugin.plugin_id, report.key),
       titleKey: '',
       descriptionKey: '',
-      icon: report.code ? Sigma : (CHART_ICONS[report.chart] ?? ChartColumnBig),
       plugin: { id: plugin.plugin_id, name: plugin.name, title: report.name, description: report.description },
       report,
     })),
@@ -107,7 +99,6 @@ export function pluginWidgetEntries(plugins: InstalledPlugin[]): PluginWidgetEnt
         id: pluginItemId(plugin.plugin_id, widget.key),
         titleKey: '',
         descriptionKey: '',
-        icon: widget.code ? Sigma : (CHART_ICONS[widget.chart] ?? ChartColumnBig),
         plugin: { id: plugin.plugin_id, name: plugin.name, title: widget.name, description: widget.description },
         report: widget,
         span: asked < minSpan ? minSpan : asked,
@@ -127,7 +118,7 @@ export const DASHBOARD_WIDGETS: WidgetEntry[] = [
   { id: 'goals', titleKey: 'goals.dashboardTitle', descriptionKey: 'library.widget.goalsHint', icon: Target, span: 12, minSpan: 4 },
   { id: 'transactions', titleKey: 'dashboard.periodTransactions', descriptionKey: 'library.widget.transactionsHint', icon: LayoutList, span: 12, minSpan: 6 },
   { id: 'spending-pace', titleKey: 'widgets.spendingPace.title', descriptionKey: 'widgets.spendingPace.hint', icon: Gauge, span: 4, minSpan: 4, optional: true },
-  { id: 'spending-distribution', titleKey: 'widgets.distribution.title', descriptionKey: 'widgets.distribution.hint', icon: ChartPie, span: 8, minSpan: 6, optional: true },
+  { id: 'spending-distribution', titleKey: 'widgets.distribution.title', descriptionKey: 'widgets.distribution.hint', icon: ChartBarDecreasing, span: 8, minSpan: 6, optional: true },
   { id: 'month-result', titleKey: 'widgets.monthResult.title', descriptionKey: 'widgets.monthResult.hint', icon: Scale, span: 4, minSpan: 4, optional: true },
   { id: 'upcoming', titleKey: 'widgets.upcoming.title', descriptionKey: 'widgets.upcoming.hint', icon: CalendarClock, span: 4, minSpan: 4, optional: true },
   { id: 'flagged', titleKey: 'widgets.flagged.title', descriptionKey: 'widgets.flagged.hint', icon: Flag, span: 6, minSpan: 4, optional: true, requires: 'transactions' },
@@ -139,6 +130,7 @@ export const DASHBOARD_WIDGETS: WidgetEntry[] = [
   { id: 'receivables-aging', titleKey: 'widgets.aging.title', descriptionKey: 'widgets.aging.hint', icon: Hourglass, span: 4, minSpan: 4, optional: true, requires: 'invoices' },
   { id: 'invoices-due', titleKey: 'widgets.invoicesDue.title', descriptionKey: 'widgets.invoicesDue.hint', icon: FileClock, span: 6, minSpan: 4, optional: true, requires: 'invoices' },
   { id: 'recurring-revenue', titleKey: 'widgets.recurringRevenue.title', descriptionKey: 'widgets.recurringRevenue.hint', icon: Repeat, span: 4, minSpan: 4, optional: true, requires: 'invoices' },
+  { id: 'card-subscriptions', titleKey: 'cardRecurring.subscriptions', descriptionKey: 'cardRecurring.description', icon: Repeat, span: 4, minSpan: 4, optional: true, requires: 'recurring' },
 ]
 
 export const REPORTS: LibraryEntry[] = [
@@ -165,17 +157,24 @@ export function defaultLayout(surface: Surface): LayoutItem[] {
  *
  * `extra` are the plugins' items for the surface. Until they're known
  * (`null`), a plugin's item is kept as saved, so a change made meanwhile
- * can't drop it.
+ * can't drop it. The items of a plugin that is `off` are kept too, for when
+ * it's used again.
  */
 export function resolveLayout(
   surface: Surface,
   saved: LayoutItem[] | null | undefined,
   extra: LibraryEntry[] | null = [],
+  off: readonly string[] = [],
 ): LayoutItem[] {
   if (saved == null) return defaultLayout(surface)
   const known = new Set([...SURFACE_ENTRIES[surface], ...(extra ?? [])].map((entry) => entry.id))
   return saved
-    .filter((item) => known.has(item.id) || (extra === null && isPluginItemId(item.id)))
+    .filter(
+      (item) =>
+        known.has(item.id) ||
+        (extra === null && isPluginItemId(item.id)) ||
+        off.some((pluginId) => item.id.startsWith(pluginItemId(pluginId, ''))),
+    )
     .map((item) => (item.span !== undefined && SPANS.includes(item.span) ? item : { id: item.id }))
 }
 

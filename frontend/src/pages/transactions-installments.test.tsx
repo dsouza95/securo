@@ -1,5 +1,5 @@
 /**
- * The installments filter on the transactions page (ADR 0054): `?installments=`
+ * The installments filter on the transactions page (ADR 0119): `?installments=`
  * narrows the list like the dashboard's filter, from the URL or the filter menu.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,6 +44,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
 vi.mock('@/hooks/use-display-locale', () => ({
   useDisplayLocale: () => 'en-US',
+  useDisplayLocaleSettled: () => true,
   useDateLocale: () => 'en-US',
 }))
 vi.mock('@/hooks/use-privacy-mode', () => ({
@@ -107,7 +108,7 @@ beforeEach(() => {
   api.settings.attachments.mockResolvedValue(false)
 })
 
-describe('installments filter (ADR 0054)', () => {
+describe('installments filter (ADR 0119)', () => {
   it('asks the server for installments only when the URL says so, and shows it as a chip', async () => {
     renderWithProviders(<TransactionsPage />, { route: '/transactions?installments=only', path: '/transactions' })
 

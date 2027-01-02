@@ -13,35 +13,46 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
-from typing import Any, Literal, Optional
+from decimal import ROUND_HALF_UP, Decimal
+from typing import TYPE_CHECKING, Any, Callable, Literal, Optional
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_clock import app_today
 from app.core.config import get_settings
-from app.models.account import Account
+from app.models.account import Account, account_shown_name
 from app.models.category import Category
 from app.models.category_group import CategoryGroup
 from app.models.payee import Payee
 from app.models.transaction import Transaction
 from app.models.user import User
+from app.models.workspace import Workspace
 from app.models.workspace_plugin import WorkspacePlugin
 from app.plugins.manifest import Manifest, Report, parse_manifest
 from app.services._query_filters import (
     _others_share_in_primary,
     _viewer_member_ids,
     any_line_in,
+    counts_as_spending,
     counts_as_user_pnl,
+    is_income,
     line_category_id,
     line_primary_or_amount,
+    money_back_amount,
+    money_back_ids,
     reporting_date_col,
     with_category_lines,
 )
+from app.services import financial_month
+from app.services.category_defaults import default_category_source_keys
 from app.services.rule_service import resolve_default_category_keys
 from app.services.admin_service import get_credit_card_accounting_mode
+from app.services.module_service import ModuleId, resolve_modules
 from app.services.viewer_currency import viewer_currency
+
+if TYPE_CHECKING:
+    from app.plugins.report_view import ReportView
 
 #: The key a group's row takes when it has none (no category, no payee).
 NONE_KEY = "none"
@@ -82,7 +93,9 @@ async def installed_report(
     """The report, or dashboard widget (ADR 0034), as the workspace installed it: never from the catalog."""
     record = await session.scalar(
         select(WorkspacePlugin).where(
-            WorkspacePlugin.workspace_id == workspace_id, WorkspacePlugin.plugin_id == plugin_id
+            WorkspacePlugin.workspace_id == workspace_id,
+            WorkspacePlugin.plugin_id == plugin_id,
+            WorkspacePlugin.enabled.is_(True),
         )
     )
     if record is None or not record.manifest:
@@ -105,14 +118,32 @@ async def _category_ids(
     """
     rows = (
         await session.execute(
-            select(Category.id, Category.name, Category.source, Category.source_key).where(
-                Category.workspace_id == workspace_id
-            )
+            select(
+                Category.id,
+                Category.name,
+                Category.source,
+                Category.source_key,
+                Category.is_system,
+                Category.is_hidden,
+            ).where(Category.workspace_id == workspace_id)
         )
     ).all()
-    own = {source_key: cid for cid, _, source, source_key in rows if source == manifest.id and source_key}
-    by_name = {name: cid for cid, name, _, _ in rows}
-    defaults = {k: uuid.UUID(v) for k, v in resolve_default_category_keys({n: str(c) for n, c in by_name.items()}).items()}
+    own = {source_key: cid for cid, _, source, source_key, _, _ in rows if source == manifest.id and source_key}
+    by_name = {name: cid for cid, name, _, _, _, _ in rows}
+    unkeyed_by_name = {
+        name: str(cid) for cid, name, _, source_key, _, _ in rows if source_key is None
+    }
+    by_default_key = default_category_source_keys(
+        (cid, source, source_key, is_sys, is_hid)
+        for cid, _, source, source_key, is_sys, is_hid in rows
+    )
+    defaults = {
+        k: uuid.UUID(v)
+        for k, v in resolve_default_category_keys(
+            unkeyed_by_name,
+            categories_by_source_key=by_default_key,
+        ).items()
+    }
     contributed = {c.key: c for c in manifest.contributes.categories}
     found: set[uuid.UUID] = set()
     for key in keys:
@@ -139,6 +170,11 @@ def _months_between(start: date, end: date) -> list[str]:
     return months
 
 
+#: The other members' shares of a report row's income, debits and money back.
+Offsets = tuple[Decimal, Decimal, Decimal]
+NO_OFFSETS: Offsets = (Decimal("0"), Decimal("0"), Decimal("0"))
+
+
 async def _owner_share_offsets(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -150,7 +186,8 @@ async def _owner_share_offsets(
     currency: str,
     account_ids: Optional[list[uuid.UUID]],
     category_ids: Optional[set[uuid.UUID]],
-) -> dict[str, tuple[Decimal, Decimal]]:
+    month_key: Callable[[date], str],
+) -> dict[str, Offsets]:
     """The non-owner shares of the viewer's own split rows, per report row.
 
     A split expense the viewer paid counts for the viewer's share only, the
@@ -210,9 +247,11 @@ async def _owner_share_offsets(
     result = await session.execute(
         stmt.add_columns(key_col).where(*filters).group_by(*owner_columns, key_col)
     )
-    offsets: dict[str, tuple[Decimal, Decimal]] = {}
+    rows = result.all()
+    money_back = await money_back_ids(session, [row[1] for row in rows])
+    offsets: dict[str, Offsets] = {}
     rates: dict[tuple[str, date], Optional[Decimal]] = {}
-    for row in result.all():
+    for row in rows:
         tx_id, category_id, tx_type, currency_code, amount, amount_primary, tx_date = row[:7]
         others, group = row[7], row[8]
         # A share comes off at the rate stored on its row, the same value
@@ -223,25 +262,32 @@ async def _owner_share_offsets(
         )
         if not share:
             continue
-        key = _month(group) if report.group_by == "month" else (
+        key = month_key(group) if report.group_by == "month" else (
             str(group) if group is not None else NONE_KEY
         )
-        credit, debit = offsets.get(key, (Decimal("0"), Decimal("0")))
-        if tx_type == "credit":
+        credit, debit, returned = offsets.get(key, NO_OFFSETS)
+        if tx_type == "credit" and category_id in money_back:
+            returned += share
+        elif tx_type == "credit":
             credit += share
         else:
             debit += share
-        offsets[key] = (credit, debit)
+        offsets[key] = (credit, debit, returned)
     return offsets
 
 
-def _non_owner_offset(measure: str, credit: Decimal, debit: Decimal) -> Decimal:
-    """The part of a row's total that belongs to the other members."""
-    if measure == "expenses":
-        return debit
+def _less_others(measure: str, total: Decimal, money_back: Decimal, offsets: Offsets) -> Decimal:
+    """A row's total without the part that belongs to the other members.
+
+    Their shares never take expenses below zero, but the money back left to
+    the viewer does, as in the dashboard and the native report (#1177).
+    """
+    credit, debit, returned = offsets
+    if measure == "net":
+        return total - (credit + returned - debit)
     if measure == "income":
-        return credit
-    return credit - debit
+        return total - credit
+    return max(min(Decimal("0"), returned - money_back), total - debit + returned)
 
 
 async def run_report(
@@ -253,8 +299,13 @@ async def run_report(
     start: date,
     end: date,
     account_ids: Optional[list[uuid.UUID]] = None,
+    month_rule: Optional[financial_month.FinancialMonthRule] = None,
 ) -> ReportResult:
-    """Add up the period's transactions as the report asks."""
+    """Add up the period's transactions as the report asks.
+
+    Rows grouped by month are calendar months, or the financial months of
+    `month_rule` (a dashboard widget's, ADR 0105).
+    """
     if end < start or (end - start).days > MAX_DAYS:
         raise ValueError(f"the period must run forward and span at most {MAX_DAYS} days")
     user = await session.get(User, user_id)
@@ -264,15 +315,19 @@ async def run_report(
     end = min(end, app_today())
 
     amount = line_primary_or_amount(await viewer_currency(session, currency))
+    # The category decides whether a credit is income or money back, which
+    # takes off the expenses (ADR 0086).
     if report.measure == "expenses":
-        types: tuple[str, ...] = ("debit",)
-        value = func.abs(amount)
+        measured = counts_as_spending(line_category_id())
+        value = case((Transaction.type == "credit", -func.abs(amount)), else_=func.abs(amount))
     elif report.measure == "income":
-        types = ("credit",)
+        measured = is_income(line_category_id())
         value = func.abs(amount)
     else:
-        types = ("debit", "credit")
+        measured = Transaction.type.in_(("debit", "credit"))
         value = case((Transaction.type == "credit", func.abs(amount)), else_=-func.abs(amount))
+
+    returned = money_back_amount(line_category_id(), func.abs(amount))
 
     scope: list[Any] = []
     category_ids: Optional[set[uuid.UUID]] = None
@@ -285,7 +340,7 @@ async def run_report(
         scope.append(line_category_id().in_(category_ids))
     filters: list[Any] = [
         Transaction.workspace_id == workspace_id,
-        Transaction.type.in_(types),
+        measured,
         report_date >= start,
         report_date <= end,
         Transaction.source != "opening_balance",
@@ -293,22 +348,37 @@ async def run_report(
         counts_as_user_pnl(line_category_id()),
         *scope,
     ]
+    def month_key(day: date) -> str:
+        return _month(day) if month_rule is None else financial_month.month_of(month_rule, day).key
+
     offsets = await _owner_share_offsets(
-        session, workspace_id, user_id, report, start, end, report_date, currency, account_ids, category_ids
+        session, workspace_id, user_id, report, start, end, report_date, currency, account_ids, category_ids,
+        month_key,
     )
 
     if report.group_by == "month":
-        stmt = with_category_lines(select(report_date, func.sum(value)).select_from(Transaction))
+        stmt = with_category_lines(select(report_date, func.sum(value), func.sum(returned)).select_from(Transaction))
         result = await session.execute(stmt.where(*filters).group_by(report_date))
         totals: dict[str, Decimal] = defaultdict(Decimal)
-        for day, total in result.all():
+        month_back: dict[str, Decimal] = defaultdict(Decimal)
+        for day, total, back in result.all():
             if day is not None:
-                totals[_month(day)] += Decimal(str(total or 0))
-        for month, (credit, debit) in offsets.items():
-            adjusted = totals.get(month, Decimal("0")) - _non_owner_offset(report.measure, credit, debit)
-            # As the dashboard's period totals: a month never goes below zero.
-            totals[month] = adjusted if report.measure == "net" else max(Decimal("0"), adjusted)
-        rows = [ReportRow(m, m, totals.get(m, Decimal("0"))) for m in _months_between(start, end)]
+                month = month_key(day)
+                totals[month] += Decimal(str(total or 0))
+                month_back[month] += Decimal(str(back or 0))
+        for month, shares in offsets.items():
+            adjusted = _less_others(
+                report.measure, totals.get(month, Decimal("0")), month_back.get(month, Decimal("0")), shares
+            )
+            # As the dashboard's period totals: income never goes below zero,
+            # expenses can when more came back than was spent.
+            totals[month] = max(Decimal("0"), adjusted) if report.measure == "income" else adjusted
+        months = (
+            _months_between(start, end)
+            if month_rule is None
+            else [m.key for m in financial_month.months_between(month_rule, start, end)]
+        )
+        rows = [ReportRow(m, m, totals.get(m, Decimal("0"))) for m in months]
         return ReportResult(report, currency, rows, sum((r.value for r in rows), Decimal("0")))
 
     base = with_category_lines(select().select_from(Transaction))
@@ -325,22 +395,27 @@ async def run_report(
         key_col, label_col, color_col = label_expr, label_expr, None
         stmt = base.outerjoin(Payee, Transaction.payee_id == Payee.id)
     else:  # account
-        key_col, label_col, color_col = Account.id, Account.name, None
+        key_col, label_col, color_col = Account.id, account_shown_name(), None
         stmt = base.join(Account, Transaction.account_id == Account.id)
 
-    columns = [key_col, label_col, func.sum(value)] + ([color_col] if color_col is not None else [])
+    columns = [key_col, label_col, func.sum(value), func.sum(returned)] + ([color_col] if color_col is not None else [])
     group = [key_col, label_col] + ([color_col] if color_col is not None else [])
     result = await session.execute(stmt.add_columns(*columns).where(*filters).group_by(*group))
     rows = []
+    # A group that got back more than it spent has no row, but still takes
+    # off the total, so the total is the dashboard's.
+    grand_total = Decimal("0")
     for row in result.all():
         key, label, total = row[0], row[1], Decimal(str(row[2] or 0))
-        color = row[3] if color_col is not None else None
+        color = row[4] if color_col is not None else None
         row_key = str(key) if key is not None else NONE_KEY
-        credit, debit = offsets.get(row_key, (Decimal("0"), Decimal("0")))
         # The shares come off before the row is dropped: a group whose gross
         # total is zero can still hold a nonzero share of the viewer's own
         # (a 100 credit beside a 100 split debit where a friend owes 40).
-        total -= _non_owner_offset(report.measure, credit, debit)
+        total = _less_others(
+            report.measure, total, Decimal(str(row[3] or 0)), offsets.get(row_key, NO_OFFSETS)
+        )
+        grand_total += max(Decimal("0"), total) if report.measure == "income" else total
         if total == 0 or (report.measure != "net" and total < 0):
             continue
         rows.append(ReportRow(row_key, label if key is not None else None, total, color))
@@ -348,7 +423,7 @@ async def run_report(
     if len(rows) > report.limit:
         kept, rest = rows[: report.limit - 1], rows[report.limit - 1 :]
         rows = kept + [ReportRow(OTHER_KEY, None, sum((r.value for r in rest), Decimal("0")))]
-    return ReportResult(report, currency, rows, sum((r.value for r in rows), Decimal("0")))
+    return ReportResult(report, currency, rows, grand_total)
 
 
 # --- Code reports ---------------------------------------------------------------
@@ -365,8 +440,17 @@ class CodeReportFailed(Exception):
     """The plugin's report raised, timed out, or returned something that isn't a view."""
 
 
+_CENT = Decimal("0.01")
+
+
 def _money(value: Any) -> str | None:
     return None if value is None else str(value)
+
+
+def _money_cents(value: Decimal | float | None) -> str | None:
+    if value is None:
+        return None
+    return str(Decimal(str(value)).quantize(_CENT, rounding=ROUND_HALF_UP))
 
 
 async def _transactions_input(
@@ -528,6 +612,145 @@ async def _categories_input(session: AsyncSession, workspace_id: uuid.UUID) -> l
     ]
 
 
+async def _goals_input(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
+) -> list[dict[str, Any]]:
+    """The workspace's goals, with tracked balances resolved and amounts in the viewer's currency."""
+    from app.services.goal_service import get_goals
+
+    goals = await get_goals(session, workspace_id, user_id)
+    return [
+        {
+            "id": str(g.id),
+            "name": g.name,
+            "target_amount": _money_cents(g.target_amount),
+            "current_amount": _money_cents(g.current_amount),
+            "currency": g.currency,
+            "target_amount_primary": _money_cents(
+                g.target_amount_primary if g.target_amount_primary is not None else g.target_amount
+            ),
+            "current_amount_primary": _money_cents(
+                g.current_amount_primary if g.current_amount_primary is not None else g.current_amount
+            ),
+            "target_date": g.target_date.isoformat() if g.target_date else None,
+            "tracking_type": g.tracking_type,
+            "account_id": str(g.account_id) if g.account_id else None,
+            "account_name": g.account_name,
+            "asset_id": str(g.asset_id) if g.asset_id else None,
+            "asset_name": g.asset_name,
+            "asset_group_id": str(g.asset_group_id) if g.asset_group_id else None,
+            "asset_group_name": g.asset_group_name,
+            "status": g.status,
+            "icon": g.icon,
+            "color": g.color,
+            "position": g.position,
+            "percentage": g.percentage,
+            "monthly_contribution": _money_cents(g.monthly_contribution),
+            "on_track": g.on_track,
+            "created_at": g.created_at.isoformat() if g.created_at else None,
+        }
+        for g in goals
+    ]
+
+
+def _exact(value: Optional[Decimal]) -> str | None:
+    """A quantity or unit price as stored, without the column's trailing zeros."""
+    return None if value is None else format(Decimal(value).normalize(), "f")
+
+
+#: Holding fields taken as `AssetRead` gives them; money and quantities are
+#: read exact from the model instead (its floats bend 8-decimal units), and the
+#: name is the one people see (ADR 0092).
+_ASSET_READ_FIELDS = {
+    "id", "type", "ticker", "ticker_exchange", "isin", "currency", "purchase_date", "sell_date",
+    "maturity_date", "last_price_at", "source", "group_id", "is_archived", "is_sold",
+}
+
+
+async def _assets_input(
+    session: AsyncSession, workspace_id: uuid.UUID, currency: str
+) -> list[dict[str, Any]]:
+    """The workspace's holdings, archived and sold ones too, in the Assets screen's order.
+
+    Like goals, this ignores the report's period. Quantities and prices come
+    exact from the model; the current value is the one the Assets screen
+    shows, also in the viewer's currency.
+    """
+    from app.models.asset import Asset
+    from app.models.asset_group import AssetGroup
+    from app.services.asset_service import get_assets, stamp_primary_values
+
+    reads = await get_assets(session, workspace_id, include_archived=True)
+    rates: dict[str, Optional[Decimal]] = {}
+    for read in reads:
+        await stamp_primary_values(session, read, currency, rates)
+    rows = (
+        await session.execute(
+            select(Asset, AssetGroup.name)
+            .outerjoin(AssetGroup, AssetGroup.id == Asset.group_id)
+            .where(Asset.workspace_id == workspace_id)
+        )
+    ).all()
+    by_id = {asset.id: (asset, group_name) for asset, group_name in rows}
+
+    holdings = []
+    for read in reads:
+        if read.id not in by_id:  # deleted between the two reads
+            continue
+        asset, group_name = by_id[read.id]
+        ledger_backed = asset.average_price is not None
+        holding = read.model_dump(mode="json", include=_ASSET_READ_FIELDS)
+        holding.update(
+            name=asset.display_label,
+            units=_exact(asset.units),
+            average_price=_exact(asset.average_price),
+            cost_basis=_money_cents(asset.purchase_price) if ledger_backed else None,
+            realized_gain=_money_cents(asset.realized_gain),
+            purchase_price=None if ledger_backed else _money_cents(asset.purchase_price),
+            sell_price=_money_cents(asset.sell_price),
+            current_value=_money_cents(read.current_value),
+            current_value_primary=_money_cents(read.current_value_primary),
+            last_price=_exact(asset.last_price),
+            group_name=group_name,
+        )
+        holdings.append(holding)
+    return holdings
+
+
+async def _asset_transactions_input(session: AsyncSession, workspace_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Every buy, sell and split of the workspace's holdings, whatever the period.
+
+    An average cost needs every trade since the first buy. Listed in the order
+    Securo replays a ledger in (`_replay_order`), so a plugin replaying a
+    holding's trades gets its own units; the id settles the rest. A synced
+    holding is the exception: it keeps the units its provider reports, which
+    can differ from the replay.
+    """
+    from app.models.asset_transaction import AssetTransaction
+    from app.services.asset_transaction_service import _replay_order
+
+    trades = (
+        await session.execute(select(AssetTransaction).where(AssetTransaction.workspace_id == workspace_id))
+    ).scalars()
+    return [
+        {
+            "id": str(t.id),
+            "asset_id": str(t.asset_id),
+            "kind": t.kind,
+            "date": t.date.isoformat(),
+            "quantity": _exact(t.quantity),
+            "price": _exact(t.price),
+            "fee": _money_cents(t.fee),
+            "old_units": t.old_units,
+            "new_units": t.new_units,
+            # Rows entered before 8-decimal quantities: their splits replay at 6.
+            "legacy_quantity_precision": t.legacy_quantity_precision,
+            "source": t.source,
+        }
+        for t in sorted(trades, key=lambda t: (*_replay_order(t), str(t.id)))
+    ]
+
+
 async def run_code_report(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -566,6 +789,17 @@ async def run_code_report(
         data["accounts"] = await _accounts_input(session, workspace_id, account_ids)
     if "categories" in report.inputs:
         data["categories"] = await _categories_input(session, workspace_id)
+    if "goals" in report.inputs:
+        data["goals"] = await _goals_input(session, workspace_id, user_id)
+    if "assets" in report.inputs or "asset_transactions" in report.inputs:
+        # A workspace without the assets module has its holdings closed to
+        # the API (ADR 0054), so a plugin doesn't get them this way either.
+        workspace = await session.get(Workspace, workspace_id)
+        has_assets = workspace is not None and ModuleId.ASSETS.value in resolve_modules(workspace)
+        if "assets" in report.inputs:
+            data["assets"] = await _assets_input(session, workspace_id, currency) if has_assets else []
+        if "asset_transactions" in report.inputs:
+            data["asset_transactions"] = await _asset_transactions_input(session, workspace_id) if has_assets else []
     params = {
         report.METHOD: report.key,
         "start_date": start.isoformat(),
@@ -605,3 +839,43 @@ async def run_code_report(
     if view.currency is None:
         view.currency = currency
     return view
+
+
+async def drawable(
+    session: AsyncSession, record: WorkspacePlugin, view: ReportView, *, widgets: bool = True
+) -> dict[str, Any]:
+    """The view as the API sends it (ADR 0114).
+
+    A `custom` block goes out as its fallback, an ordinary block, with what
+    the browser needs for the widget beside it in `custom`: a client that
+    doesn't know widgets draws the fallback. Without `widgets` that is all
+    there is. An access token gets that, as `data` is meant for the plugin's
+    own script and the token may be another plugin's.
+    """
+    from app.plugins import scripts
+    from app.plugins.report_view import CustomBlock
+
+    answer = view.model_dump(exclude_none=True)
+    custom = {i: block for i, block in enumerate(view.blocks) if isinstance(block, CustomBlock)}
+    if not custom:
+        return answer
+    manifest = parse_manifest(record.manifest)
+    kept = await scripts.checksums(session, record.plugin_id, record.commit)
+    for i, block in custom.items():
+        if block.script not in manifest.view_scripts:
+            raise CodeReportFailed(f"the view names a script the plugin doesn't have: {block.script}")
+        plain = block.fallback.model_dump(exclude_none=True)
+        plain |= block.model_dump(include={"title", "width"}, exclude_none=True)
+        # A script can be gone, while the plugin is updated for example: then the plain version is all there is.
+        if widgets and block.script in kept:
+            plain["custom"] = {
+                "plugin_id": record.plugin_id,
+                "workspace_id": str(record.workspace_id),
+                "commit": record.commit,
+                "script": kept[block.script],
+                "libraries": manifest.view_scripts[block.script].libraries,
+                "height": block.height,
+                "data": block.data,
+            }
+        answer["blocks"][i] = plain
+    return answer
